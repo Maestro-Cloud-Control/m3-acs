@@ -1,0 +1,25 @@
+- type: journald
+  id: <%= @id %>
+  seek: <%= @seek || 'cursor' %>
+  cursor_seek_fallback: <%= @cursor_seek_fallback || 'tail' %>
+<% if @include_matches && !@include_matches.empty? -%>
+  include_matches:
+<% @include_matches.each do |match| -%>
+    - <%= match %>
+<% end -%>
+<% end -%>
+<% if @exclude_matches && !@exclude_matches.empty? -%>
+  exclude_matches:
+<% @exclude_matches.each do |match| -%>
+    - <%= match %>
+<% end -%>
+<% end -%>
+<% if @processors && !@processors.empty? -%>
+  processors:
+<% @processors.each do |processor| -%>
+    - <%= processor.keys.first %>:
+<%   processor[processor.keys.first].each do |key, value| -%>
+        <%= key %>: <%= value %>
+<%   end -%>
+<% end -%>
+<% end -%>

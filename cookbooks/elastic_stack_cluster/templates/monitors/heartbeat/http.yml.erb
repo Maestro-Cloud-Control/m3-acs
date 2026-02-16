@@ -1,0 +1,45 @@
+# Heartbeat HTTP Monitor
+# Docs: https://www.elastic.co/guide/en/beats/heartbeat/current/monitor-http-options.html
+
+- type: http
+  id: <%= @monitor_id %>
+  name: <%= @monitor_name %>
+  schedule: '<%= @schedule || "@every 30s" %>'
+  
+  # URLs to check
+  urls: <%= @urls.to_json %>
+  
+  # Expected response status codes
+  check.response.status: <%= @expected_status || [200] %>
+  
+<% if defined?(@check_response_body) && @check_response_body -%>
+  # Check response body
+  check.response.body.positive: <%= @check_response_body.to_json %>
+<% end -%>
+
+<% if defined?(@ssl_enabled) && @ssl_enabled -%>
+  # SSL/TLS configuration
+  ssl.enabled: true
+<% if @ssl_ca -%>
+  ssl.certificate_authorities: ["<%= @ssl_ca %>"]
+<% end -%>
+<% if @ssl_certificate && @ssl_key -%>
+  ssl.certificate: "<%= @ssl_certificate %>"
+  ssl.key: "<%= @ssl_key %>"
+<% end -%>
+  ssl.verification_mode: <%= @ssl_verification_mode || "certificate" %>
+<% else -%>
+  # Skip SSL verification
+  ssl.verification_mode: none
+<% end -%>
+
+<% if defined?(@username) && @username -%>
+  # HTTP Basic Authentication
+  username: "<%= @username %>"
+  password: "<%= @password %>"
+<% end -%>
+
+<% if defined?(@timeout) && @timeout -%>
+  # Request timeout
+  timeout: <%= @timeout %>
+<% end -%>

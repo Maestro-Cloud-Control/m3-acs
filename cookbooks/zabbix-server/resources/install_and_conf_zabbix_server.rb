@@ -30,6 +30,7 @@ action :setup do
     zabbix-frontend-php
     zabbix-agent
     zabbix-sql-scripts
+    python3-pip
   ).each do |pkg|
     package pkg do
       action :install
@@ -39,6 +40,11 @@ action :setup do
 
   swap_file '/swapfile' do
     size 2048
+  end
+
+  execute 'install python module' do
+    command "pip install pyzabbix"
+    action :run
   end
 
   systemd_unit 'zabbix-server.service' do
@@ -90,13 +96,44 @@ action :setup do
     source 'zabbix_server.conf.erb'
     # notifies :restart, 'service[zabbix-server]'
   end
-  
+
   template "#{node['zabbix-server']['phpconf_dir']}/zabbix.conf.php" do
     source 'zabbix_webui.conf.erb'
     owner 'zabbix'
     group 'zabbix'
     mode 0644
   end
+  
 end
 
+action :start do
+  systemd_unit 'zabbix-server.service' do
+    action [:start]
+  end
 
+end
+
+action :api_conf do
+  template '/tmp/zabbix_regaction.py' do
+    source 'api/zabbix_regaction.py.erb'
+    owner  'root'
+    group  'root'
+    mode   '0600'
+    sensitive true
+    action :create
+    variables(
+      :password => node['metadata']['zabbix_server']['login_password'],
+      :port =>     node['apache']['listen_ports']
+    )
+  end
+
+  execute 'run api configuration script' do
+    command " python3 /tmp/zabbix_regaction.py"
+    action :run
+  end
+
+  template '/tmp/zabbix_regaction.py' do
+    action :delete
+  end
+
+end

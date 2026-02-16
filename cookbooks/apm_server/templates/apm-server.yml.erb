@@ -1,0 +1,104 @@
+###################### APM Server Configuration #########################
+
+# Defines the host and port the server is listening on
+apm-server:
+  host: "<%= @host %>"
+  
+  # Maximum number of new connections to accept simultaneously (0 = unlimited)
+  max_connections: <%= @max_connections %>
+  
+  # Maximum permitted size in bytes of an event accepted by the server
+  max_event_size: <%= @max_event_size %>
+  
+  # Server timeouts
+  idle_timeout: <%= @idle_timeout %>
+  read_timeout: <%= @read_timeout %>
+  shutdown_timeout: <%= @shutdown_timeout %>
+  write_timeout: <%= @write_timeout %>
+
+<% if @ssl_enabled %>
+  # SSL/TLS configuration
+  ssl:
+    enabled: true
+    certificate: <%= @ssl_certificate %>
+    key: <%= @ssl_key %>
+<% end %>
+
+  # Secret token for agent authentication (optional)
+  # secret_token: ""
+  
+  # API key for agent authentication (optional)
+  # api_key:
+  #   enabled: false
+
+#================================ Queue =====================================
+
+queue.mem:
+  events: <%= @queue_mem_events %>
+  flush.min_events: <%= @queue_mem_flush_min_events %>
+  flush.timeout: <%= @queue_mem_flush_timeout %>
+
+#================================ Outputs ===================================
+
+<% if @configure_existing_elastic && !@logstash_hosts.empty? %>
+# Output to Logstash
+output.logstash:
+  hosts: <%= @logstash_hosts.to_json %>
+  
+  # Authentication
+  username: "<%= @beats_user %>"
+  password: "<%= @beats_password %>"
+  
+  # Load balancing
+  loadbalance: true
+  
+  # Connection settings
+  worker: 1
+  compression_level: 3
+  
+<% if @output_ssl_enabled %>
+  # SSL configuration
+  ssl.certificate_authorities: ["<%= @ca_cert_path %>"]
+<% end %>
+<% else %>
+# Output to Elasticsearch (direct connection)
+output.elasticsearch:
+  hosts: ["localhost:9200"]
+  protocol: "http"
+  
+  # Uncomment and configure if using authentication
+  # username: "elastic"
+  # password: "changeme"
+  
+  # Index lifecycle management
+  indices:
+    - index: "apm-%{[observer.version]}-%{+yyyy.MM.dd}"
+<% end %>
+
+#================================ Logging ===================================
+
+logging.level: <%= @log_level %>
+logging.to_files: true
+logging.files:
+  path: <%= File.dirname(@data_dir) %>/log
+  name: apm-server
+  keepfiles: 7
+  permissions: 0644
+  rotateeverybytes: 10485760 # 10MB
+
+logging.json: true
+logging.metrics.enabled: true
+logging.metrics.period: 30s
+
+#================================ General ===================================
+
+# Data directory
+path.data: <%= @data_dir %>
+
+# Template settings
+setup.template.settings:
+  index.number_of_shards: 1
+  index.codec: best_compression
+
+# Internal queue settings
+max_procs: 2

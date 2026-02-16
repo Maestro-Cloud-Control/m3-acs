@@ -1,0 +1,17 @@
+{
+  "name": "minio_cluster",
+  "description": "Role for mMnio nodes to deploy HA cluster",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+
+  },
+  "override_attributes": {
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[minio_cluster]"
+  ],
+  "env_run_lists": {
+
+  }
+}

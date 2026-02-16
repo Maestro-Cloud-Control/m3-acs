@@ -17,18 +17,20 @@ end
 
 cluster_id = node['metadata']['docker']['cluster_id']
 
-data_interface_datics 'datics' do
-  service "docker_master_#{cluster_id}"
-  action :nothing
-end.run_action(:pull)
+# data_interface_datics 'datics' do
+#   service "docker_master_#{cluster_id}"
+#   action :nothing
+# end.run_action(:pull)
 
-if node.run_state['datics']["docker_master_#{cluster_id}"].nil?
-  include_recipe 'docker_acs::master'
-else
-  node.run_state['datics']["docker_master_#{cluster_id}"].each do |host, _data|
-    node.run_state['docker_master'] = host
-    include_recipe 'docker_acs::worker'
-  end
-end
+include_recipe 'docker_acs::master'
 
-include_recipe 'docker_acs::registry_search'
+# if node.run_state['datics']["docker_master_#{cluster_id}"].nil?
+#   include_recipe 'docker_acs::master'
+# else
+#   node.run_state['datics']["docker_master_#{cluster_id}"].each do |host, _data|
+#     node.run_state['docker_master'] = host
+#     include_recipe 'docker_acs::worker'
+#   end
+# end
+
+# include_recipe 'docker_acs::registry_search'

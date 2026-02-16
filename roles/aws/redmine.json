@@ -1,0 +1,19 @@
+{
+  "name": "redmine",
+  "description": "The role for systems that are Redmine server",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+
+  },
+  "override_attributes": {
+ 
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[redmine::default]",
+    "role[proxy]"
+  ],
+  "env_run_lists": {
+
+  }
+}

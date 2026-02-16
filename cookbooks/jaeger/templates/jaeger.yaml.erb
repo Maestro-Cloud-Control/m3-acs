@@ -1,0 +1,54 @@
+# Jaeger v2 standalone query configuration
+service:
+  extensions: [jaeger_storage, jaeger_query]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [jaeger_storage_exporter]
+
+extensions:
+  jaeger_storage:
+    backends:
+      trace_storage:
+<% if @elasticsearch_url && !@elasticsearch_url.empty? %>
+        elasticsearch:
+          server_urls: ["<%= @elasticsearch_url %>"]
+          indices:
+            index_prefix: "<%= @elasticsearch_index_prefix || 'jaeger' %>"
+            spans:
+              date_layout: "2006-01-02"
+              rollover_frequency: "day"
+              shards: 5
+              replicas: 1
+<% else %>
+        memory:
+          max_traces: 50000
+<% end %>
+
+  jaeger_query:
+    storage:
+      traces: trace_storage
+    base_path: "/"
+    ui:
+      config_file: /etc/jaeger/ui.json
+      log_access: true
+    grpc:
+      endpoint: 127.0.0.1:16685
+    http:
+      endpoint: 127.0.0.1:<%= @query_port %>
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+
+exporters:
+  jaeger_storage_exporter:
+    trace_storage: trace_storage

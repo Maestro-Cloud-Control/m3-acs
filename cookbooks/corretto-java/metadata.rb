@@ -4,7 +4,7 @@ maintainer_email ''
 license 'All Rights Reserved'
 description 'Installs/Configures corretto-java'
 long_description 'Installs/Configures corretto-java'
-version '0.2.3'
+version '0.2.4'
 chef_version '>= 13.0'
 
-
+depends 'eporch2'

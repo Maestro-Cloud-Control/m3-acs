@@ -1,0 +1,15 @@
+{
+    "name": "postgresql_cluster",
+    "description": "PostgreSQL 14 Cluster Node",
+    "json_class": "Chef::Role",
+    "default_attributes": {
+    },
+    "override_attributes": {
+    },
+    "chef_type": "role",
+    "run_list": [
+        "recipe[postgresql_cluster]"
+    ],
+    "env_run_lists": {
+    }
+}

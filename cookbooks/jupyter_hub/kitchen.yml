@@ -1,0 +1,31 @@
+---
+driver:
+  name: vagrant
+  boot_timeout: 3600
+  network:
+    - ["public_network"]
+
+provisioner:
+  name: chef_zero
+  log_level: debug
+  always_update_cookbooks: true
+
+verifier:
+  name: inspec
+
+platforms:
+  - name: ubuntu-22.04
+  - name: centos-7
+
+suites:
+  - name: corretto
+    run_list:
+      - recipe[jupyter_hub::default]
+    verifier:
+      inspec_tests:
+        - test/integration/default
+    attributes:
+      metadata:
+        common:
+          fqdn: 'localhost'
+          

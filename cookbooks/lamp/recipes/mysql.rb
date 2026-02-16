@@ -36,7 +36,8 @@ end
 mysql_user node['metadata']['lamp']['mysql_username'] do
   password      node['metadata']['lamp']['mysql_user_password']
   database_name node['metadata']['lamp']['mysql_db_name']
-  host          '%'
-  privileges    [:select,:update,:insert,:delete]
+  host          node['mysql']['host_permission']
+  privileges    [:select,:update,:insert,:delete,:create,:alter]
   action        [:create, :grant]
 end
+

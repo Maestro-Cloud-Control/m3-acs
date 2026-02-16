@@ -1,23 +1,18 @@
-#
-# Cookbook Name:: mongodb
-# Recipe:: default
-#
-# Copyright:: 2020, All Rights Reserved.
-
 eporch2_meta_data 'meta_data' do
   name 'mongodb'
   action :nothing
 end.run_action(:update)
 
-# node.override['mongodb']['authentication']['password'] = node['metadata']['mongodb']['mongodb_user_password']
+include_recipe 'mongodb::install_mongo'
+include_recipe 'mongodb::configure_mongo'
 
-# node.override['mongodb']['admin'] = {
-#   'username' => 'admin',
-#   'password' => node['metadata']['mongodb']['mongodb_user_password'],
-#   'roles' => %w(userAdminAnyDatabase dbAdminAnyDatabase clusterAdmin),
-#   'database' => 'admin',
-# }
+if node['metadata']['mongodb']['enable_backup'] == 'true'
+  node.normal['backup']['server_name'] = node['metadata']['mongodb']['backup_server']
+  node.normal['backup']['role'] = 'mongodb'
+  include_recipe 'bareos_server::install_client'
+  include_recipe 'mongodb::configure_backup'
+end
 
-
-include_recipe 'sc-mongodb::default'
-include_recipe 'sc-mongodb::user_management'
+if node['metadata']['mongodb']['enable_monitoring'] == 'true'
+  include_recipe 'mongodb::configure_monitoring'
+end

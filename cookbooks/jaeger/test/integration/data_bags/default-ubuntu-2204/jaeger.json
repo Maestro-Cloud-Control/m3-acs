@@ -1,0 +1,7 @@
+{ 
+  "id": "jaeger",
+  "configure_ssl": "true",
+  "domain": "jaeger.example.com",
+  "query_port": "16686",
+  "password": "admin123"
+}

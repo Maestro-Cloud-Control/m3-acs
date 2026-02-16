@@ -1,0 +1,11 @@
+name 'powerdns'
+maintainer 'The Authors'
+maintainer_email 'you@example.com'
+license 'All Rights Reserved'
+description 'Installs/Configures PowerDNS with PostgreSQL backend'
+version '1.0.0'
+chef_version '>= 16.0'
+
+depends 'eporch2'
+depends 'bareos_server'
+depends 'elastic_stack_cluster'

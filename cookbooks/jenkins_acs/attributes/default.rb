@@ -1,4 +1,4 @@
-override['corretto-java']['version'] = '11'
+override['corretto-java']['version'] = '21'
 
 default['jenkins']['master']['channel'] = 'stable'
 default['jenkins']['master']['repository_key'] = 
@@ -30,7 +30,6 @@ default['jenkins_acs']['default_plugins'] = [
   { 'name' => 'script-security' },
   { 'name' => 'ssh-credentials' },
   { 'name' => 'ssh-slaves' },
-  { 'name' => 'windows-slaves' },
   { 'name' => 'workflow-api' },
   { 'name' => 'workflow-basic-steps' },
   { 'name' => 'workflow-cps' },

@@ -1,0 +1,28 @@
+address: <%= @server_ip %>:<%= @port %>
+admin:
+  identity: disabled
+tls:
+  key: <%= @server_key_path %>
+  cert: <%= @server_crt_path %>
+policy:
+  minio:
+    allow:
+    - /v1/key/create/*
+    - /v1/key/import/*
+    - /v1/key/delete/*
+    - /v1/key/list/*
+    - /v1/key/generate/*
+    - /v1/key/decrypt/*
+    identities:
+    - <%= @minio_identity %>
+keystore:
+  vault:
+    endpoint: <%= @vault_endpoint %>
+    version: v2
+    engine: <%= @vault_kv_name %>
+    prefix: <%= @vault_kv_path %>
+    approle:
+      id: <%= @vault_auth_role_id %>
+      secret: <%= @vault_auth_secret_id %>
+      retry: 15s
+    ping: 10s

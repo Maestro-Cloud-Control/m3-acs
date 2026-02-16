@@ -1,0 +1,22 @@
+{
+  "name": "vault",
+  "description": "The role for systems that are Vault server",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+    "vault": {
+      "add_data_volume_device": "/dev/sdb"
+    }
+  },
+  "override_attributes": {
+ 
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[vault]",
+    "role[proxy]"
+  ],
+  "env_run_lists": {
+
+  }
+}
+

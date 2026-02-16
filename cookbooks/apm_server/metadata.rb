@@ -1,0 +1,10 @@
+name 'apm_server'
+maintainer ''
+maintainer_email ''
+license 'All Rights Reserved'
+description 'Installs/Configures APM Server'
+long_description 'Installs/Configures APM Server'
+version '0.1.0'
+chef_version '>= 13.0'
+
+depends 'eporch2'

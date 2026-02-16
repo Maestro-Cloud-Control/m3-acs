@@ -1,0 +1,26 @@
+# Log4j configuration for Kafka Connect
+
+# Root logger configuration
+log4j.rootLogger=INFO, stdout, connectAppender
+
+# Console appender
+log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+log4j.appender.stdout.layout=org.apache.log4j.PatternLayout
+log4j.appender.stdout.layout.ConversionPattern=[%d] %p %m (%c)%n
+
+# Connect log appender
+log4j.appender.connectAppender=org.apache.log4j.DailyRollingFileAppender
+log4j.appender.connectAppender.DatePattern='.'yyyy-MM-dd-HH
+log4j.appender.connectAppender.File=<%= @log_dir %>/connect.log
+log4j.appender.connectAppender.layout=org.apache.log4j.PatternLayout
+log4j.appender.connectAppender.layout.ConversionPattern=[%d] %p %m (%c)%n
+
+# Kafka Connect specific loggers
+log4j.logger.org.apache.kafka.connect=INFO
+log4j.logger.org.apache.kafka.clients=WARN
+log4j.logger.org.reflections=ERROR
+
+# Suppress some verbose logs
+log4j.logger.org.apache.kafka.clients.NetworkClient=WARN
+log4j.logger.org.apache.kafka.clients.consumer.internals=WARN
+log4j.logger.org.apache.kafka.clients.producer.internals=WARN

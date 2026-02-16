@@ -1,0 +1,28 @@
+# Kafka client configuration for KRaft mode
+
+<% if @enable_ssl -%>
+# SSL client configuration
+bootstrap.servers=<%= @kafka_hostname %>:<%= @kafka_port %>
+security.protocol=SSL
+
+ssl.truststore.location=<%= @kafka_ssldir %>/kafka.truststore.jks
+ssl.truststore.password=<%= @kafka_pw %>
+ssl.keystore.location=<%= @kafka_ssldir %>/kafka.keystore.jks
+ssl.keystore.password=<%= @kafka_pw %>
+ssl.key.password=<%= @kafka_pw %>
+
+# SSL protocol settings
+ssl.protocol=TLS
+ssl.enabled.protocols=TLSv1.2,TLSv1.3
+ssl.keystore.type=JKS
+ssl.truststore.type=JKS
+<% else -%>
+# Plaintext client configuration
+bootstrap.servers=<%= @kafka_hostname %>:<%= @kafka_port %>
+security.protocol=PLAINTEXT
+<% end -%>
+
+# Client settings
+client.id=kafka-client
+request.timeout.ms=30000
+retry.backoff.ms=100

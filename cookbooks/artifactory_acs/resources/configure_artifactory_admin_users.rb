@@ -6,7 +6,7 @@
 #
 # All rights reserved - Do Not Redistribute
 #
-
+unified_mode true
 property :retries, Integer
 property :retry_delay, Integer
 
@@ -14,7 +14,6 @@ property :admin_crypted_pass, String
 property :admin_salt, String
 
 action :configure do
-
   template "#{Chef::Config['file_cache_path']}/artifactory/artifactory.security.xml" do
     source 'artifactory.security.xml.erb'
     variables(
@@ -24,10 +23,10 @@ action :configure do
     action :create_if_missing
     sensitive true
     notifies :post, 'http_request[reload_security]', :immediately
-  end
+  end  
 
   http_request 'reload_security' do
-    url 'http://localhost:8082/artifactory/api/system/security'
+    url 'http://localhost:8081/artifactory/api/system/security'
     action :nothing
     headers(
       'AUTHORIZATION' => "Basic #{Base64.encode64('admin:password')}",
@@ -40,5 +39,4 @@ action :configure do
   end
 
   node.normal['artifactory']['status'] = 'configured'
-
 end

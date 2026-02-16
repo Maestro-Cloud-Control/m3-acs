@@ -1,0 +1,37 @@
+{
+  "name": "zabbix-server",
+  "description": "Installs/Configures zabbix-server",
+  "long_description": "Installs/Configures zabbix-server",
+  "maintainer": "",
+  "maintainer_email": "",
+  "license": "All rights reserved",
+  "platforms": {
+
+  },
+  "dependencies": {
+    "mysql": "= 11.1.4",
+    "apache2": "= 9.3.0",
+    "php": "= 9.2.16",
+    "eporch2": ">= 0.0.0"
+  },
+  "providing": {
+
+  },
+  "recipes": {
+
+  },
+  "version": "0.6.2",
+  "source_url": "",
+  "issues_url": "",
+  "privacy": false,
+  "chef_versions": [
+
+  ],
+  "ohai_versions": [
+
+  ],
+  "gems": [
+
+  ],
+  "eager_load_libraries": true
+}

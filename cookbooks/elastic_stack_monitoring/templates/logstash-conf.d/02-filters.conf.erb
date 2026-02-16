@@ -1,0 +1,37 @@
+filter {
+  # Add hostname field if not present
+  if ![host][name] {
+    mutate {
+      add_field => { "[host][name]" => "%{host}" }
+    }
+  }
+
+  # Parse JSON logs
+  if [message] =~ /^\{.*\}$/ {
+    json {
+      source => "message"
+      target => "parsed_json"
+      skip_on_invalid_json => true
+    }
+  }
+  
+  # Kafka grok
+  if [log][file][path] =~ "server.log" or [log][file][path] =~ "controller.log" or [log][file][path] =~ "kafka-request.log" {
+    grok {
+      match => { "message" => "\[%{TIMESTAMP_ISO8601:timestamp}\] %{LOGLEVEL:kafka.log.level} \[%{DATA:kafka.log.component}\] %{GREEDYDATA:kafka.log.message}" }
+      tag_on_failure => ["_grokparsefailure_kafka"]
+    }
+    # Optional: For stack trace lines
+    grok {
+      match => { "message" => "^\s*at %{DATA:kafka.log.trace.class}\.%{DATA:kafka.log.trace.method}" }
+      tag_on_failure => ["_grokparsefailure_kafka_trace"]
+    }
+  }
+
+  if [system][filesystem][used][pct_float] {
+    mutate {
+      convert => { "[system][filesystem][used][pct_float]" => "float" }
+      update => { "[system][filesystem][used][pct]" => "%{[system][filesystem][used][pct_float]}" }
+    }
+  }
+}

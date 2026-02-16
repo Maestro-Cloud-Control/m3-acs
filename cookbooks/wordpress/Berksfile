@@ -1,0 +1,5 @@
+source 'https://supermarket.chef.io'
+metadata
+
+cookbook 'lamp', path: '../lamp'
+cookbook 'eporch2', path: '../eporch2'

@@ -1,0 +1,8 @@
+{ 
+  "id": "elastic_stack",
+  "elastic_super_password": "admin321",
+  "kibana_admin_password": "kibanaadmin",
+  "kibana_viewer_password": "kibanaview",
+  "logstash_password": "logstash",
+  "external_writer_password": "external"
+}

@@ -1,0 +1,4 @@
+{ 
+  "id": "zabbix_client",
+  "server_fqdn": "zabbix.example.com"
+}

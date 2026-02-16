@@ -1,0 +1,75 @@
+global
+    log /dev/log local0
+    log /dev/log local1 notice
+    chroot /var/lib/haproxy
+    stats socket /run/haproxy/admin.sock mode 660 level admin
+    stats timeout 30s
+    user haproxy
+    group haproxy
+    daemon
+
+defaults
+    log     global
+    mode    tcp
+    option  tcplog
+    option  dontlognull
+    timeout connect 10s
+    timeout client  30s
+    timeout server  30s
+    timeout tunnel  3600s
+    retries 3
+
+# HAProxy Statistics
+listen stats
+    bind *:7000
+    mode http
+    stats enable
+    stats uri /stats
+    stats refresh 30s
+    stats show-node
+    stats auth admin:<%= @stats_password %>
+
+# HTTP to HTTPS Redirect
+frontend http_redirect
+    bind *:80
+    mode http
+    redirect scheme https code 301
+
+# HTTPS to MinIO Console - TCP Passthrough
+frontend https_console
+    bind *:443
+    mode tcp
+    option tcplog
+    default_backend minio_console_backend
+
+# MinIO API (S3) - TCP Passthrough
+frontend minio_api
+    bind *:<%= @api_port %>
+    mode tcp
+    option tcplog
+    default_backend minio_api_backend
+
+# MinIO Console - TCP Passthrough
+frontend minio_console
+    bind *:<%= @console_port %>
+    mode tcp
+    option tcplog
+    default_backend minio_console_backend
+
+# Backend for MinIO API (S3)
+backend minio_api_backend
+    mode tcp
+    balance roundrobin
+    option tcp-check
+<% @minio_nodes.select { |n| n['hostname'] =~ /\d+$/ }.each_with_index do |node, index| %>
+    server <%= node['fqdn'] %> <%= node['ipaddress'] %>:<%= @api_port %> check inter 5s rise 2 fall 3
+<% end %>
+
+# Backend for MinIO Console
+backend minio_console_backend
+    mode tcp
+    balance roundrobin
+    option tcp-check
+<% @minio_nodes.select { |n| n['hostname'] =~ /\d+$/ }.each_with_index do |node, index| %>
+    server <%= node['fqdn'] %> <%= node['ipaddress'] %>:<%= @console_port %> check inter 5s rise 2 fall 3
+<% end %>

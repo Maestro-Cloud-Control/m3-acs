@@ -15,19 +15,14 @@ action :get_attribute do
   if data_bag(node['name']).include? 'rdb'
     node.run_state['rds_mode'] = 'service'
     
-    eporch2_meta_data 'meta_data' do
+    eporch2_meta_data 'rdb' do
       name 'rdb'
       action :nothing
     end.run_action(:update)
-    
-    node['metadata']['rdb'].each do |attribute, _value|
-      type = attribute.split('_')[0]
-      Chef::Log.info("db type is: #{type}")
-      break
-    end
-    
+  
+    type = node['metadata']['rdb']['db_type']
+    Chef::Log.info("db type is: #{type}") 
     collect_rds_attributes(type)
-
   else
     node.run_state['rds_mode'] = 'role'
     node.run_state['root_pass'] = node['rds_acs']['root_password']
@@ -41,8 +36,8 @@ action_class do
     unless node['metadata']['rdb']["#{type}_root_password"].nil?
       node.run_state['root_pass'] = node['metadata']['rdb']["#{type}_root_password"]
       
-      Chef::Log.info("db root password from databag: #{node['metadata']['rdb']["#{type}_root_password"]}")
-      Chef::Log.info("db root password: #{node.run_state['root_pass']}")
+      # Chef::Log.info("db root password from databag: #{node['metadata']['rdb']["#{type}_root_password"]}")
+      # Chef::Log.info("db root password: #{node.run_state['root_pass']}")
     end
 
     unless node['metadata']['rdb']["#{type}_user_password"].nil?

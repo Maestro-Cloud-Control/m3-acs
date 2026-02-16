@@ -6,8 +6,6 @@
 #
 # All Rights Reserved.
 
-node.override['nginx_proxy']['ssl_key_dir'] = '/etc/pki/tls/private/'
-
 fqdn = node['metadata']['common']['fqdn']
 
 node.override['ssl_certificate']['items'] = [

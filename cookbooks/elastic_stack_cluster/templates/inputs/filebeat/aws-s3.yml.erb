@@ -1,0 +1,17 @@
+filebeat.inputs:
+- type: aws-s3
+  non_aws_bucket_name: <%= @bucket_name %>
+  number_of_workers: <%= @number_of_workers %>
+  bucket_list_interval: <%= @bucket_list_interval %>
+  access_key_id: <%= @access_key_id %>
+  secret_access_key: <%= @secret_access_key %>
+  endpoint: <%= @endpoint %>
+<% if @expand_event_list_from_field -%>
+  expand_event_list_from_field: <%= @expand_event_list_from_field %>
+<% end -%>
+<% if @additional_fields && !@additional_fields.empty? -%>
+  fields:
+<% @additional_fields.each do |key, value| -%>
+    <%= key %>: <%= value %>
+<% end -%>
+<% end -%>

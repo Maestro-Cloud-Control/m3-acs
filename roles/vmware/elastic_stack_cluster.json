@@ -1,0 +1,19 @@
+{
+  "name": "elastic_stack_cluster",
+  "description": "",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+  },
+  "override_attributes": {
+    "elastic_stack_cluster": {
+      "add_data_volume_device": "/dev/sdb"
+    }
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[elastic_stack_cluster::default]"
+  ],
+  "env_run_lists": {
+  }
+}
+  

@@ -1,0 +1,27 @@
+# Module: system
+# Docs: https://www.elastic.co/guide/en/beats/filebeat/current/filebeat-module-system.html
+
+- module: system
+  # Syslog
+  syslog:
+    enabled: <%= @syslog_enabled ? 'true' : 'false' %>
+<% if @syslog_paths && !@syslog_paths.empty? -%>
+    var.paths:
+<% @syslog_paths.each do |path| -%>
+      - "<%= path %>"
+<% end -%>
+<% else -%>
+    #var.paths: ["/var/log/syslog", "/var/log/messages"]
+<% end -%>
+
+  # Authorization logs
+  auth:
+    enabled: <%= @auth_enabled ? 'true' : 'false' %>
+<% if @auth_paths && !@auth_paths.empty? -%>
+    var.paths:
+<% @auth_paths.each do |path| -%>
+      - "<%= path %>"
+<% end -%>
+<% else -%>
+    #var.paths: ["/var/log/auth.log"]
+<% end -%>

@@ -24,6 +24,7 @@ template "#{node['apache2']['dir']}/db.php" do
   owner  'root'
   group  'root'
   mode   '0644'
+  sensitive true
   action :create
   variables(
     :user =>     node['metadata']['lamp']['mysql_username'],

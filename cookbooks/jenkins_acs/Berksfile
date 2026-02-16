@@ -1,0 +1,5 @@
+source 'https://supermarket.chef.io'
+metadata
+
+cookbook 'corretto-java', path: '../corretto-java'
+cookbook 'eporch2', path: '../eporch2'

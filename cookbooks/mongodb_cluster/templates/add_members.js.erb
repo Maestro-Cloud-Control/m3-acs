@@ -1,0 +1,5 @@
+const desired = <%= @members.to_json %>;
+const current = rs.conf().members.map(m => m.host);
+desired.forEach(h => {
+  if (!current.includes(h)) rs.add(h);
+});

@@ -1,0 +1,11 @@
+MINIO_ROOT_USER=<%= @root_user %>
+MINIO_VOLUMES="<%= @volume %>"
+MINIO_OPTS="-C /etc/minio --address :<%= @api_port %> --console-address :<%= @console_port %><% if @enable_ssl %> -S <%= @certs_dir %><% end %>"
+MINIO_ROOT_PASSWORD="<%= @root_password %>"
+<% if @enable_kes -%>
+MINIO_KMS_KES_ENDPOINT=<%= @kes_endpoint %>
+MINIO_KMS_KES_CERT_FILE=<%= @kes_client_crt_path %>
+MINIO_KMS_KES_KEY_FILE=<%= @kes_client_key_path %>
+MINIO_KMS_KES_KEY_NAME=<%= @kes_key_name %>
+MINIO_KMS_KES_CAPATH=<%= @kes_server_tls_path %>
+<% end -%>

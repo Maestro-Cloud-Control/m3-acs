@@ -1,0 +1,10 @@
+{ 
+  "id": "postgresql_rhel",
+  "configure_ssl": "true",
+  "domain": "postgresql.example.com",
+  "admin_user_name": "admin",
+  "admin_user_password": "admin123",
+  "database_name": "database1",
+  "database_user_name": "dbuser",
+  "database_user_password": "dbuser123"
+}

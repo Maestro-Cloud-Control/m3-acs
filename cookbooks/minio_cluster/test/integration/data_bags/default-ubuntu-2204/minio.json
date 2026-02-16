@@ -1,0 +1,7 @@
+{ 
+  "id": "minio",
+  "login_password": "testpass",
+  "configure_ssl": "true",
+  "minio_user_name": "admin",
+  "minio_user_password": "testpass123"
+}

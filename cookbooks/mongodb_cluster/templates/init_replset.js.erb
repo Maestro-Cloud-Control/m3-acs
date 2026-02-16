@@ -1,0 +1,8 @@
+rs.initiate({
+  _id: '<%= @replset_name %>',
+  members: [
+    <% @members.each_with_index do |host, i| %>
+    { _id: <%= i %>, host: "<%= host %>" }<%= "," unless i == @members.size - 1 %>
+    <% end %>
+  ]
+})

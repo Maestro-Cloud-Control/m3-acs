@@ -1,0 +1,22 @@
+input {
+  beats {
+    port => 5044
+<% if @configure_ssl %>
+    ssl => true
+    ssl_certificate => "/etc/logstash/certs/elastic-stack.fullchain.crt"
+    ssl_key => "/etc/logstash/certs/elastic-stack.key"
+    ssl_verify_mode => "none"
+<% end %>
+  }
+
+  # Accept logs via HTTP/HTTPS
+  http {
+    port => 8080
+<% if @configure_ssl %>
+    ssl => true
+    ssl_certificate => "/etc/logstash/certs/elastic-stack.fullchain.crt"
+    ssl_key => "/etc/logstash/certs/elastic-stack.key"
+<% end %>
+    codec => json
+  }
+}

@@ -1,0 +1,6 @@
+use admin
+db.createUser({
+  user: "<%= @username %>",
+  pwd: "<%= @password %>",
+  roles: [{ role: "backup", db: "admin" }]
+})

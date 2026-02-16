@@ -1,0 +1,33 @@
+---
+driver:
+  name: vagrant
+  boot_timeout: 1200
+  network:
+    # - ["public_network"]
+    - ["public_network", {"bridge" :"Intel(R) Wi-Fi 6E AX211 160MHz"}]
+
+provisioner:
+  name: chef_zero
+  log_level: debug
+  always_update_cookbooks: true
+
+verifier:
+  name: inspec
+
+platforms:
+  # - name: ubuntu-22.04
+  - name: generic/rhel9
+
+suites:
+  - name: default
+    run_list:
+      - recipe[eporch2]
+      - recipe[grafana_acs]
+      - recipe[proxy]
+    verifier:
+      inspec_tests:
+        - test/integration/default
+    attributes:
+        metadata:
+          common:
+            fqdn: 'localhost'

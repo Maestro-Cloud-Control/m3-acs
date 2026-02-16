@@ -1,0 +1,15 @@
+[Unit]
+Description=Vault service
+After=network.target
+
+[Service]
+User=root
+ExecStart=/usr/local/bin/vault server -config=<%= @config_path %> >> <%= @log_path %> 2>&1
+ExecReload=/bin/kill -HUP $MAINPID
+LimitNOFILE=65536
+Restart=on-failure
+StandardOutput=append:<%= @log_path %>
+StandardError=append:<%= @log_path %>
+
+[Install]
+WantedBy=multi-user.target

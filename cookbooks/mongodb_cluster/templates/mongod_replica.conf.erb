@@ -1,0 +1,24 @@
+storage:
+  dbPath: "<%= @data_dir %>"
+systemLog:
+  destination: file
+  path: "<%= @log_dir %>/mongod.log"
+  logAppend: true
+net:
+  bindIp: <%= @bind_ip %>
+  port: <%= @port %>
+  maxIncomingConnections: <%= @max_connections %>
+<% if @tls %>
+  tls:
+    mode: requireTLS
+    certificateKeyFile: <%= @tls_cert %>
+    CAFile: <%= @tls_ca %>
+<% end %> 
+replication:
+  replSetName: <%= @replset_name %> 
+security:
+  authorization: <%= @authorization %>
+  <% if (@authorization == "enabled") %>
+  clusterAuthMode: keyFile
+  keyFile: <%= @key_file %> 
+  <% end %>   

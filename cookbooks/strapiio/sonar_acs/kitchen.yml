@@ -1,0 +1,34 @@
+---
+driver:
+  name: vagrant
+  network:
+  - ["public_network"]
+  customize:
+    cpus: 4
+    memory: 4096
+
+provisioner:
+  name: chef_zero
+  log_level: warn
+  always_update_cookbooks: true
+
+verifier:
+  name: inspec
+
+platforms:
+  - name: ubuntu-22.04
+
+suites:
+  - name: default
+    data_bags_path: test/integration/data_bags 
+    run_list:
+      - recipe[eporch2::default]
+      - recipe[sonar_acs::default]
+    verifier:
+      inspec_tests:
+        - test/integration/default
+    attributes:
+      eporch:
+        value_of_the_project_id_since_last_chef_client_run: ''
+
+

@@ -1,0 +1,43 @@
+#!/bin/bash
+
+if [[ $# -lt 2 ]]; then
+  echo "Usage: $0 <username> <token> [branch]"
+  echo "  - <username>: Your GitHub username"
+  echo "  - <token>: Your GitHub personal access token"
+  echo "  - [branch]: Optional. The branch to clone. Defaults to 'main'."
+  exit 1
+fi
+
+GIT_USERNAME=$1
+GIT_TOKEN=$2
+BRANCH=${3:-main}
+
+REPO_URL="<%= @git_url %>"
+
+TARGET_DIR="/home/strapi/$(basename "$REPO_URL" .git)"
+
+if [[ -d "$TARGET_DIR" ]]; then
+  echo "Backup of existing directory: $TARGET_DIR.bak"
+  rm -rf "$TARGET_DIR.bak" 2>/dev/null
+  mv "$TARGET_DIR" "$TARGET_DIR.bak"
+fi
+
+AUTH_REPO_URL=$(echo "$REPO_URL" | sed "s|https://|https://$GIT_USERNAME:$GIT_TOKEN@|")
+echo "Cloning branch '$BRANCH' of repository '$REPO_URL' into '$TARGET_DIR'..."
+git clone --branch "$BRANCH" "$AUTH_REPO_URL" "$TARGET_DIR"
+
+if [[ $? -eq 0 ]]; then
+  echo "Repository successfully cloned into '$TARGET_DIR'."
+  cp /home/strapi/.strapi/.env "$TARGET_DIR/.env"
+  cd $TARGET_DIR
+  npm install
+  npm install @strapi/provider-upload-aws-s3 --save
+  npm run build
+  npm run start &
+  echo "Strapi CMS has been successfully updated and started."
+else
+  echo "Failed to clone repository. Please check your credentials or the branch name."
+  exit 1
+fi
+
+

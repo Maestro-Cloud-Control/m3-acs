@@ -1,0 +1,16 @@
+{
+  "name": "nodejs",
+  "description": "A role to configure nodejs",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+
+  },
+  "override_attributes": {
+
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[development_kit::nodejs]"
+  ],
+  "env_run_lists": {}
+}

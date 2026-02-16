@@ -1,0 +1,6 @@
+# source 'https://supermarket.chef.io'
+
+metadata
+
+cookbook 'eporch2', path: '../eporch2'
+cookbook 'bareos_server', path: '../bareos_server'

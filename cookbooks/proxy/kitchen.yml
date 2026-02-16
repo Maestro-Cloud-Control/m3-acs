@@ -1,0 +1,42 @@
+---
+driver:
+  name: vagrant
+  network:
+  - ["public_network"]
+
+provisioner:
+  name: chef_zero
+  log_level: warn
+  always_update_cookbooks: true
+
+verifier:
+  name: inspec
+
+platforms:
+  - name: ubuntu-22.04
+
+suites:
+  - name: default
+    data_bags_path: test/integration/data_bags 
+    run_list:
+      - recipe[proxy::default]
+    verifier:
+      inspec_tests:
+        - test/integration/default
+    attributes: 
+      ssl_certificate:
+        items:
+          - name: 'example.com'
+            common_name: 'example.com'
+            source: 'self-signed'
+      nginx_proxy:
+        proxies:
+          fqdn:
+            port: '81'
+            ssl_key: 'example.com'
+            cookbook: 'proxy'
+      metadata:
+        common:
+          fqdn: 'example.com'
+
+

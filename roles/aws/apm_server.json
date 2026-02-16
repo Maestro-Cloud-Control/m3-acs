@@ -1,0 +1,15 @@
+{
+  "name": "apm_server",
+  "description": "Role for APM Server which provides application performance monitoring",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+  },
+  "override_attributes": {
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[apm_server]"
+  ],
+  "env_run_lists": {
+  }
+}

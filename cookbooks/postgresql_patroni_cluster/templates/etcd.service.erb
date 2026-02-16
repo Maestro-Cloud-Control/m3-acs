@@ -1,0 +1,27 @@
+[Unit]
+Description=etcd - distributed key-value store
+Documentation=https://etcd.io
+After=network.target
+
+[Service]
+Type=notify
+User=<%= node['etcd']['user'] %>
+Group=<%= node['etcd']['group'] %>
+Environment="ETCD_DATA_DIR=<%= @etcd_data_dir %>"
+Environment="ETCD_NAME=<%= @etcd_name %>"
+Environment="ETCD_LISTEN_CLIENT_URLS=<%= @etcd_listen_client_urls %>"
+Environment="ETCD_ADVERTISE_CLIENT_URLS=<%= @etcd_advertise_client_urls %>"
+<% if @configure_ssl %>
+Environment="ETCD_CERT_FILE=<%= @certs_dir %>/server.crt"
+Environment="ETCD_KEY_FILE=<%= @certs_dir %>/server.key"
+Environment="ETCD_CLIENT_CERT_AUTH=true"
+Environment="ETCD_TRUSTED_CA_FILE=<%= @certs_dir %>/rootCA.crt"
+<% end %>
+ExecStart=/usr/local/bin/etcd
+Restart=on-failure
+RestartSec=5s
+LimitNOFILE=40000
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

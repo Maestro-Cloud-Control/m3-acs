@@ -1,0 +1,38 @@
+process.roles=broker,controller
+node.id=<%= @kafka_node_id %>
+controller.quorum.voters=1@<%= @kafka_node_1_dns %>:9093,2@<%= @kafka_node_2_dns %>:9093,3@<%= @kafka_node_3_dns %>:9093
+
+listeners=SSL://<%= @kafka_node %>:9092,CONTROLLER://<%= @kafka_node %>:9093
+inter.broker.listener.name=SSL
+advertised.listeners=SSL://<%= @kafka_node %>:9092
+
+ssl.keystore.location=<%= @kafka_ssldir %>/kafka.keystore.jks
+ssl.keystore.password=<%= @kafka_pw %>
+ssl.key.password=<%= @kafka_pw %>
+ssl.truststore.location=<%= @kafka_ssldir %>/kafka.truststore.jks
+ssl.truststore.password=<%= @kafka_pw %>
+ssl.client.auth=required
+
+controller.listener.names=CONTROLLER
+
+listener.security.protocol.map=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,SSL:SSL,SASL_PLAINTEXT:SASL_PLAINTEXT,SASL_SSL:SASL_SSL
+
+num.network.threads=3
+num.io.threads=8
+
+socket.send.buffer.bytes=102400
+socket.receive.buffer.bytes=102400
+socket.request.max.bytes=104857600
+
+log.dirs=<%= @kafka_logdir %>
+
+num.partitions=6
+num.recovery.threads.per.data.dir=1
+
+offsets.topic.replication.factor=2
+transaction.state.log.replication.factor=2
+transaction.state.log.min.isr=1
+
+log.retention.hours=168
+log.segment.bytes=1073741824
+log.retention.check.interval.ms=300000

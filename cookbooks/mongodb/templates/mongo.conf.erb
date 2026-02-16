@@ -1,0 +1,19 @@
+processManagement:
+   fork: false  
+storage:
+   dbPath: <%= @work_dir %>
+systemLog:
+   destination: file
+   path: "<%= @logfile %>"
+   logAppend: true
+security:
+   authorization: <%= @authorization %>
+net:
+   bindIp: <%= @bind_address %>
+   port: <%= @port %>
+   maxIncomingConnections: <%= @max_connections %>
+   tls:
+      mode: <%= @tls_mode %> 
+      certificateKeyFile:  <%= @tls_cert_file %>  
+      CAFile:  <%= @tls_CA_file %>
+

@@ -1,0 +1,29 @@
+# Schema Registry Log4j Configuration
+
+log4j.rootLogger=INFO, stdout, schemaRegistryAppender
+
+# Console appender
+log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+log4j.appender.stdout.layout=org.apache.log4j.PatternLayout
+log4j.appender.stdout.layout.ConversionPattern=[%d] %p %m (%c)%n
+
+# File appender for Schema Registry
+log4j.appender.schemaRegistryAppender=org.apache.log4j.RollingFileAppender
+log4j.appender.schemaRegistryAppender.File=<%= @log_dir %>/schema-registry.log
+log4j.appender.schemaRegistryAppender.MaxFileSize=100MB
+log4j.appender.schemaRegistryAppender.MaxBackupIndex=10
+log4j.appender.schemaRegistryAppender.layout=org.apache.log4j.PatternLayout
+log4j.appender.schemaRegistryAppender.layout.ConversionPattern=[%d] %p %m (%c)%n
+
+# Kafka appender for requests
+log4j.appender.kafkaAppender=org.apache.log4j.RollingFileAppender
+log4j.appender.kafkaAppender.File=<%= @log_dir %>/schema-registry-kafka.log
+log4j.appender.kafkaAppender.MaxFileSize=100MB
+log4j.appender.kafkaAppender.MaxBackupIndex=10
+log4j.appender.kafkaAppender.layout=org.apache.log4j.PatternLayout
+log4j.appender.kafkaAppender.layout.ConversionPattern=[%d] %p %m (%c)%n
+
+# Set log levels for specific packages
+log4j.logger.org.apache.kafka=INFO, kafkaAppender
+log4j.logger.io.confluent=INFO
+log4j.logger.org.eclipse.jetty=WARN

@@ -1,16 +1,19 @@
 #!/bin/bash
 mkdir -p /var/log/init_scripts
 mkdir -p /var/log/user_scripts
-initLog="/var/log/init_scripts/init_$(date +"%Y_%m_%d_%I_%M_%p").log"
-userScriptLog="/var/log/user_scripts/user_$(date +"%Y_%m_%d_%I_%M_%p").log"
+mkdir -p /var/log/cinc
 
-exec &>> "$initLog"
+initLog="/var/log/init_scripts/init_$(date +"%Y_%m_%d_%I_%M_%p").log"
+userScriptLog="/var/log/user_scripts/user.log"
+
+exec >"$initLog" 2>&1
 set -x
+set -e
 
 #--------------------------------------------------------------------------
 # Variables
 #--------------------------------------------------------------------------
-CHEF_CLIENT_VER=18.2.7
+CINC_CLIENT_VER="18.7.10"
 
 CONF_URL=@VAR_CONFIG_URL
 VIRT_TYPE=@VAR_VIRT_TYPE
@@ -20,48 +23,16 @@ CHEF_PROJECT=@VAR_PROJECT_CHEF
 CHEF_SRV=@VAR_CHEF_SERVER
 CHEF_ENV=@VAR_CHEF_ENV
 CHEF_ORG=@VAR_CHEF_ORG_NAME
-SSH_USER=@VAR_SSH_USER
 USER_SCRIPT='@VAR_USER_SCRIPT'
 NOTIF_URL=@VAR_NOTIF_URL
-OS_CHECKSUM=@VAR_NOTIF_CHECKSUM
-LUMINATE_SCRIPT=@VAR_LUMINATE_SCRIPT
-STORAGE_URL=@VAR_STORAGE_URL 
+# STORAGE_URL=@VAR_STORAGE_URL 
 CHEF_CERTS_URL=@VAR_CHEF_CERTS_URL
 
 if [[ "$NODENAME" == "@VAR"* ]]; then
-    NODENAME=$(curl -sS http://169.254.169.254/latest/meta-data/instance-id)
+  NODENAME=$(TOKEN=$(curl -sX PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600") && curl -sH "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
 fi
 
-CHEF_HANDLER_URL="$STORAGE_URL/chef/start_handler.rb?name=$NODENAME"
-
-if [[ "$LUMINATE_SCRIPT" != "@VAR"* ]]; then
-    #curl -sSLo - "$CONF_URL$LUMINATE_SCRIPT" | bash -s --
-cat > /lib/systemd/system/luminate.service << EOF
-[Unit]
-Description=Install Luminate
-[Service]
-Type=simple
-ExecStart=/bin/bash -c '/usr/bin/curl -sSLo - $CONF_URL$LUMINATE_SCRIPT | /bin/bash -s --'
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-cat > /lib/systemd/system/luminate.timer << EOF
-[Unit]
-Description=Execute every time after boot
-After=sshd.service
-Requires=sshd.service
-
-[Timer]
-OnActiveSec=20
-Unit=luminate.service
-
-[Install]
-WantedBy=multi-user.target
-EOF
-systemctl start luminate.timer
-fi
+# CHEF_HANDLER_URL="$STORAGE_URL/chef/start_handler.rb?name=$NODENAME"
 
 serviceAction () {
 if [ -e /usr/bin/systemctl ]; then
@@ -84,17 +55,23 @@ echo "CASignatureAlgorithms ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-n
 serviceAction sshd reload
 
 #--------------------------------------------------------------------------
+# Update /etc/hosts with required host entries
+#--------------------------------------------------------------------------
+grep -qF "192.168.100.9 mcc-idp.az.syndicate.team" /etc/hosts || echo "192.168.100.9 mcc-idp.az.syndicate.team" >> /etc/hosts
+grep -qF "192.168.100.13 cinc-idp.az.syndicate.team" /etc/hosts || echo "192.168.100.13 cinc-idp.az.syndicate.team" >> /etc/hosts
+
+#--------------------------------------------------------------------------
 # Enable auto configuration
 #--------------------------------------------------------------------------
-if [ "$ACS_ENABLE" == "true" ] && [ ! -f '/etc/chef/client.pem' ]; then
-    rm -rf /etc/chef/
+if [ "$ACS_ENABLE" == "true" ] && [ ! -f '/etc/cinc/client.pem' ]; then
+    rm -rf /etc/cinc/
     #--------------------------------------------------------------------------
-    # Download and Install Chef-Client
+    # Download and Install cinc-client
     #--------------------------------------------------------------------------
 
     # official Chef Software Install Script -> https://docs.chef.io/chef_install_script/
-    curl -Lk --retry 3 --retry-delay 5 --max-time 15 https://omnitruck.chef.io/install.sh | bash -s -- -v "$CHEF_CLIENT_VER"
-    mkdir -p /var/log/chef/ /etc/epconfig /etc/chef/ /etc/chef/trusted_certs/
+    curl -Lk --retry 3 --retry-delay 5 --max-time 15 https://omnitruck.cinc.sh/install.sh | bash -s -- -v "$CINC_CLIENT_VER"
+    mkdir -p /var/log/cinc/ /etc/epconfig /etc/cinc/ /etc/cinc/trusted_certs/
     
     #--------------------------------------------------------------------------
     # Download and store $CHEF_ORG-validator.pem and Chef-Server certificate
@@ -107,102 +84,111 @@ if [ "$ACS_ENABLE" == "true" ] && [ ! -f '/etc/chef/client.pem' ]; then
         result_code=$(curl -k --retry 3 --retry-delay 5 --max-time 15 -w "%{http_code}" -o certsbundle -s "$CHEF_CERTS_URL/$NODENAME")
     done
     
-    awk '{print $0 > "/etc/chef/file" NR}' RS='\\;' certsbundle
+    # awk '{print $0 > "/etc/cinc/file" NR}' RS='\\;' certsbundle
+    awk -v RS=';' '{print > "/etc/cinc/file" NR}' certsbundle
     rm certsbundle
-    mv /etc/chef/file1 /etc/chef/$CHEF_ORG-validator.pem
-    mv /etc/chef/file2 /etc/chef/file_with_databag_secret
+    mv /etc/cinc/file1 /etc/cinc/$CHEF_ORG-validator.pem
+    mv /etc/cinc/file2 /etc/cinc/secret
+
+    chmod 600 /etc/cinc/$CHEF_ORG-validator.pem
+    chmod 600 /etc/cinc/secret
+    chown root:root /etc/cinc/$CHEF_ORG-validator.pem
+    chown root:root /etc/cinc/secret
     
     #--------------------------------------------------------------------------
     # Create role.json and client.rb
     #--------------------------------------------------------------------------
-    echo "{ \"run_list\": [ \"role[base]\" ] }" >/etc/chef/role.json
+    echo "{ \"run_list\": [ \"role[base]\" ] }" >/etc/cinc/role.json
 
-    cat << EOF >> /etc/chef/client.rb
+    cat << EOF >> /etc/cinc/client.rb
 chef_server_url "https://$CHEF_SRV/organizations/$CHEF_ORG"
 node_name  "$NODENAME"
-log_location "/var/log/chef/client.log"
+log_location "/var/log/cinc/client.log"
 log_level  :info
 validation_client_name "$CHEF_ORG-validator"
-validation_key "/etc/chef/$CHEF_ORG-validator.pem"
+validation_key "/etc/cinc/$CHEF_ORG-validator.pem"
 verify_api_cert true
+encrypted_data_bag_secret "/etc/cinc/secret"
 
 begin
-  require "/etc/chef/start_handler.rb"
+  require "/etc/cinc/start_handler.rb"
   start_handlers << Chef::EpHandler::StartHandler.new()
 rescue LoadError => e
   Chef::Log.warn e
 end
 EOF
-    
-    [ "$CHEF_PROJECT" == "false" ] && echo "environment  \"$CHEF_ENV\"" >>/etc/chef/client.rb
-    /opt/chef/bin/knife ssl fetch -c /etc/chef/client.rb
+
+    [ "$CHEF_PROJECT" == "false" ] && echo "environment  \"$CHEF_ENV\"" >>/etc/cinc/client.rb
 
     #--------------------------------------------------------------------------
-    # Create Scheduler to run Chef-client and Run it
+    # Create Scheduler to run cinc-client and Run it - commented due to duplication below (timer)
     #--------------------------------------------------------------------------
-    delay=$((RANDOM % 4 + 4))
-    echo "*/$delay * * * * /usr/bin/chef-client --once" | crontab -
-    sleep 20
-    
+    #delay=$((RANDOM % 4 + 4))
+    #echo "*/$delay * * * * /usr/bin/cinc-client --once" | crontab -
+    #sleep 20
+
     if [ "$CHEF_PROJECT" = "false" ]; then
-        echo "{\"eporch2\":{\"api_path\":\"$CONF_URL\"},\"run_list\":[\"role[base]\"],\"chef_environment\":\"$CHEF_ENV\"}" >/etc/chef/data.json
+        echo "{\"eporch2\":{\"api_path\":\"$CONF_URL\"},\"run_list\":[\"role[base]\"],\"chef_environment\":\"$CHEF_ENV\"}" >/etc/cinc/data.json
     else
-        echo "{\"eporch2\":{\"api_path\":\"$CONF_URL\"},\"run_list\":[\"role[base]\"]}" >/etc/chef/data.json
+        echo "{\"eporch2\":{\"api_path\":\"$CONF_URL\"},\"run_list\":[\"role[base]\"]}" >/etc/cinc/data.json
     fi
-    
-    curl -sSo - "$CHEF_HANDLER_URL" > "$CHEF_BASE/start_handler.rb"
-    
-    cat > /lib/systemd/system/chef-client-run.service << EOF
+
+    # curl -sS "$CHEF_HANDLER_URL" -o "/etc/cinc/start_handler.rb"
+
+    # delay=$((RANDOM % 4 + 4))
+    delay=$((RANDOM % 5 + 25))
+
+        cat > /etc/systemd/system/cinc-client-run.service << EOF
 [Unit]
-Description=Run chef-client
+Description=Run cinc-client once
 [Service]
 Type=simple
-ExecStart=/bin/bash -c "/usr/bin/chef-client -j /etc/chef/data.json --once --chef-license accept" 
+ExecStart=/bin/bash -c "/usr/bin/cinc-client -j /etc/cinc/data.json --once --chef-license accept"
+ExecStartPost=/bin/systemctl enable --now cinc-client-repeated.timer
 
 [Install]
 WantedBy=multi-user.target
 EOF
 
-    cat > /lib/systemd/system/chef-client-run.timer << EOF
+    cat > /etc/systemd/system/cinc-client-run.timer << EOF
 [Unit]
-Description=Execute every time after boot
+Description=Execute cinc-client every time after boot
 
 [Timer]
 OnActiveSec=1
-Unit=chef-client-run.service
+Unit=cinc-client-run.service
+
+[Install]
+WantedBy=timers.target
+EOF
+
+    cat > /etc/systemd/system/cinc-client-repeated.service << EOF
+[Unit]
+Description=Run cinc-client
+[Service]
+Type=simple 
+ExecStart=/bin/bash -c "/usr/bin/cinc-client --once"
 
 [Install]
 WantedBy=multi-user.target
 EOF
-    systemctl start chef-client-run.timer    
-    
-    #/usr/bin/chef-client -j /etc/chef/data.json --once --chef-license accept &
-fi
 
-#--------------------------------------------------------------------------
-# Enable if 
-#--------------------------------------------------------------------------
-if [ "$VIRT_TYPE" == "OPEN_STACK" ]; then
-    #--------------------------------------------------------------------------
-    # Preinstall user certs
-    #--------------------------------------------------------------------------
-    # if [[ "$SSH_USER" != "@VAR"* ]]; then
-    #     # create default user
-    #     useradd ${SSH_USER} --create-home --shell /bin/bash --user-group --skel /etc/skel
-    #     curl -s http://169.254.169.254/openstack/latest/meta_data.json | grep -o '"data": "[^"]*' | grep -o '[^"]*$' >>/home/${SSH_USER}/.ssh/authorized_keys
-    #     chmod 600 /home/${SSH_USER}/.ssh/authorized_keys
-    #     chown ${SSH_USER}. /home/${SSH_USER} -R
-    #     echo "${SSH_USER}  ALL=(ALL:ALL) NOPASSWD: ALL" >>/etc/sudoers
-    # fi
-    # #--------------------------------------------------------------------------
-    # # Join to AD
-    # #--------------------------------------------------------------------------
-    # python /etc/check_meta.py
-    #--------------------------------------------------------------------------
-    # Confirm stating
-    #--------------------------------------------------------------------------
-    UUID=$(curl -s http://169.254.169.254/openstack/latest/meta_data.json | grep -o '"uuid": "[^"]*' | grep -o '[^"]*$')
-    curl "${NOTIF_URL}?name=${NODENAME}&uuid=${UUID}&checksum=${OS_CHECKSUM}"
+    cat > /etc/systemd/system/cinc-client-repeated.timer << EOF
+[Unit]
+Description=Run cinc-client every $delay minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=${delay}min
+Unit=cinc-client-repeated.service
+
+[Install]
+WantedBy=timers.target
+EOF
+    systemctl daemon-reload
+    systemctl start cinc-client-run.timer    
+    systemctl enable cinc-client-run.timer  
+    systemctl enable cinc-client-repeated.timer
 fi
 
 #--------------------------------------------------------------------------
@@ -216,19 +202,19 @@ if [[ "$USER_SCRIPT" != "@VAR"* ]]; then
     do
         IFS=':' read -ra script <<< "$script_str"
         IFS='#' read -ra params <<< "${script[1]}"
-        cat > /lib/systemd/system/USER_SCRIPT$ITER.service << EOF
+        cat > /etc/systemd/system/USER_SCRIPT$ITER.service << EOF
 [Unit]
 Description=Install USER_SCRIPT$ITER
 [Service]
 Type=simple
-ExecStart=/bin/bash -c "/bin/bash -s ${params[@]} < <(/usr/bin/curl -o - $CONF_URL${script[0]}) &> $userScriptLog"
+ExecStart=/bin/bash -c "/bin/bash -s ${params[@]} < <(/usr/bin/curl -o - $CONF_URL${script[0]}) >>$userScriptLog 2>&1"
 
 
 [Install]
 WantedBy=multi-user.target
 EOF
 
-cat > /lib/systemd/system/USER_SCRIPT$ITER.timer << EOF
+cat > /etc/systemd/system/USER_SCRIPT$ITER.timer << EOF
 [Unit]
 Description=Execute every time after boot
 After=sshd.service
@@ -246,20 +232,32 @@ EOF
     done
 fi
 
-if [[ "$LUMINATE_SCRIPT" != "@VAR"* ]]; then
-    sleep 120
-    rm -f /lib/systemd/system/luminate.service
-    rm -f /lib/systemd/system/luminate.timer
-fi
-
 if [[ "$USER_SCRIPT" != "@VAR"* ]]; then
     sleep 120
     ((ITER = 0))
     for script_str in "${user_scripts[@]}"
     do
-       rm -f /lib/systemd/system/USER_SCRIPT$ITER.timer
-       rm -f /lib/systemd/system/USER_SCRIPT$ITER.service
+       rm -f /etc/systemd/system/USER_SCRIPT$ITER.timer
+       rm -f /etc/systemd/system/USER_SCRIPT$ITER.service
        ((ITER=ITER+1))
     done
    systemctl daemon-reload
 fi
+
+cat >/etc/logrotate.d/custom_logs <<'EOF'
+/var/log/user_scripts/user.log {
+    daily
+    rotate 5
+    compress
+    missingok
+    notifempty
+}
+
+/var/log/cinc/client.log {
+    daily
+    rotate 7
+    compress
+    missingok
+    notifempty
+}
+EOF

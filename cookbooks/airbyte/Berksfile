@@ -1,0 +1,5 @@
+source 'https://supermarket.chef.io'
+metadata
+
+cookbook 'docker_acs', path: '../docker_acs'
+cookbook 'eporch2', path: '../eporch2'

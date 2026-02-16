@@ -1,0 +1,24 @@
+output {
+  if [@metadata][pipeline] {
+    elasticsearch {
+      hosts => ["https://localhost:9200"]
+      user => "logstash"
+      password => "<%= @logstash_password %>"
+      ssl => true
+      cacert => "/etc/elasticsearch/certs/rootCA.crt"
+      manage_template => false
+      index => "%{[@metadata][beat]}-%{[@metadata][version]}-%{+YYYY.MM.dd}"
+      pipeline => "%{[@metadata][pipeline]}"
+    }
+  } else {
+    elasticsearch {
+      hosts => ["https://localhost:9200"]
+      user => "logstash"
+      password => "<%= @logstash_password %>"
+      ssl => true
+      cacert => "/etc/elasticsearch/certs/rootCA.crt"
+      manage_template => false
+      index => "%{[@metadata][beat]}-%{[@metadata][version]}-%{+YYYY.MM.dd}"
+    }
+  }
+}

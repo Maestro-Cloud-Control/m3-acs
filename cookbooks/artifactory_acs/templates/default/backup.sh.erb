@@ -1,0 +1,5 @@
+#!/bin/bash
+
+curl -u "admin:$(cut -d '"' -f4 /root/backup_key)" \
+    -X POST -H "Content-Type: application/json"  \
+    -d @/root/export_settings.json "http://localhost:8081/artifactory/api/export/system"

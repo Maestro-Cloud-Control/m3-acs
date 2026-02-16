@@ -1,0 +1,190 @@
+{
+  "services": [
+    {
+      "name": "lamp",
+      "cpu": "2",
+      "ram_gb": "4",
+      "disk_gb": "50"
+    },
+    {
+      "name": "artifactory",
+      "cpu": "2",
+      "ram_gb": "4",
+      "disk_gb": "50"
+    },
+    {
+      "name": "chef-epc",
+      "cpu": "2",
+      "ram_gb": "4",
+      "disk_gb": "50"
+    },
+    {
+      "name": "java 8/11/17",
+      "cpu": "2",
+      "ram_gb": "4",
+      "disk_gb": "50"
+    },
+    {
+      "name": "docker",
+      "cpu": "2",
+      "ram_gb": "4",
+      "disk_gb": "50"
+    },
+    {
+      "name": "docker-registry",
+      "cpu": "2",
+      "ram_gb": "4",
+      "disk_gb": "50"
+    },
+    {
+      "name": "elasticsearch",
+      "cpu": "4",
+      "ram_gb": "8",
+      "disk_gb": "100"
+    },
+    {
+      "name": "graylog-server/client",
+      "cpu": "4",
+      "ram_gb": "8",
+      "disk_gb": "100"
+    },
+    {
+      "name": "gerrit",
+      "cpu": "2",
+      "ram_gb": "4",
+      "disk_gb": "50"
+    },
+    {
+      "name": "jenkins",
+      "cpu": "2",
+      "ram_gb": "4",
+      "disk_gb": "50"
+    },
+    {
+      "name": "k8s",
+      "cpu": "4",
+      "ram_gb": "8",
+      "disk_gb": "100"
+    },
+    {
+      "name": "ceph",
+      "cpu": "4",
+      "ram_gb": "8",
+      "disk_gb": "100"
+    },
+    {
+      "name": "kafka",
+      "cpu": "4",
+      "ram_gb": "8",
+      "disk_gb": "100"
+    },
+    {
+      "name": "mongodb",
+      "cpu": "4",
+      "ram_gb": "8",
+      "disk_gb": "100"
+    },
+    {
+      "name": "mongodb replica",
+      "cpu": "4",
+      "ram_gb": "8",
+      "disk_gb": "100"
+    },
+    {
+      "name": "mysql",
+      "cpu": "4",
+      "ram_gb": "8",
+      "disk_gb": "100"
+    },
+    {
+      "name": "psql",
+      "cpu": "4",
+      "ram_gb": "8",
+      "disk_gb": "100"
+    },
+    {
+      "name": "redis",
+      "cpu": "2",
+      "ram_gb": "4",
+      "disk_gb": "50"
+    },
+    {
+      "name": "sonar",
+      "cpu": "2",
+      "ram_gb": "4",
+      "disk_gb": "50"
+    },
+    {
+      "name": "rebbitmq",
+      "cpu": "2",
+      "ram_gb": "4",
+      "disk_gb": "50"
+    },
+    {
+      "name": "zabbix-server/client",
+      "cpu": "2",
+      "ram_gb": "4",
+      "disk_gb": "50"
+    },
+    {
+      "name": "wso2",
+      "cpu": "4",
+      "ram_gb": "8",
+      "disk_gb": "100"
+    },
+    {
+      "name": "apache beam + flink",
+      "cpu": "4",
+      "ram_gb": "8",
+      "disk_gb": "100"
+    },
+    {
+      "name": "apache airflow",
+      "cpu": "4",
+      "ram_gb": "8",
+      "disk_gb": "100"
+    },
+    {
+      "name": "vault",
+      "cpu": "2",
+      "ram_gb": "4",
+      "disk_gb": "50"
+    },
+    {
+      "name": "gitlab",
+      "cpu": "4",
+      "ram_gb": "8",
+      "disk_gb": "100"
+    },
+    {
+      "name": "comunda",
+      "cpu": "4",
+      "ram_gb": "8",
+      "disk_gb": "100"
+    },
+    {
+      "name": "sqlite",
+      "cpu": "1",
+      "ram_gb": "2",
+      "disk_gb": "20"
+    },
+    {
+      "name": "nexus",
+      "cpu": "4",
+      "ram_gb": "8",
+      "disk_gb": "100"
+    },
+    {
+      "name": "airbyte",
+      "cpu": "2",
+      "ram_gb": "4",
+      "disk_gb": "50"
+    },
+    {
+      "name": "minio",
+      "cpu": "2",
+      "ram_gb": "4",
+      "disk_gb": "50"
+    }
+  ]
+}

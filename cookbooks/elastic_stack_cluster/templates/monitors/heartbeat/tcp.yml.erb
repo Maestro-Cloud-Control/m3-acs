@@ -1,0 +1,38 @@
+# Heartbeat TCP Monitor
+# Docs: https://www.elastic.co/guide/en/beats/heartbeat/current/monitor-tcp-options.html
+
+- type: tcp
+  id: <%= @monitor_id %>
+  name: <%= @monitor_name %>
+  schedule: '<%= @schedule || "@every 30s" %>'
+  
+  # Host and port to check
+  hosts: <%= @hosts.to_json %>
+  
+<% if defined?(@check_send) && @check_send -%>
+  # Send data to check
+  check.send: "<%= @check_send %>"
+<% end -%>
+
+<% if defined?(@check_receive) && @check_receive -%>
+  # Expected response
+  check.receive: "<%= @check_receive %>"
+<% end -%>
+
+<% if defined?(@ssl_enabled) && @ssl_enabled -%>
+  # SSL/TLS configuration
+  ssl.enabled: true
+<% if @ssl_ca -%>
+  ssl.certificate_authorities: ["<%= @ssl_ca %>"]
+<% end -%>
+<% if @ssl_certificate && @ssl_key -%>
+  ssl.certificate: "<%= @ssl_certificate %>"
+  ssl.key: "<%= @ssl_key %>"
+<% end -%>
+  ssl.verification_mode: <%= @ssl_verification_mode || "certificate" %>
+<% end -%>
+
+<% if defined?(@timeout) && @timeout -%>
+  # Connection timeout
+  timeout: <%= @timeout %>
+<% end -%>

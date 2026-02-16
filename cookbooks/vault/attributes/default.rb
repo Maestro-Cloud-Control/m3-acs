@@ -1,0 +1,6 @@
+default['vault']['user'] = 'vault'
+default['vault']['group'] = 'vault'
+default['vault']['usercomm'] = 'Vault User'
+default['vault']['dir'] = '/opt/vault/data'
+default['vault']['certs_dir'] = '/etc/vault/certs'
+default['vault']['add_data_volume_device'] = '/dev/nvme1n1'

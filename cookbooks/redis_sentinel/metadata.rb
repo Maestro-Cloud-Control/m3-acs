@@ -1,0 +1,12 @@
+name 'redis_sentinel'
+maintainer 'The Authors'
+maintainer_email 'you@example.com'
+license 'All Rights Reserved'
+description 'Installs/Configures redis_sentinel with master/replica support'
+version '1.0.0'
+chef_version '>= 16.0'
+
+# depends 'redisio', '= 7.2.3'
+depends 'eporch2'
+depends 'bareos_server'
+depends 'elastic_stack_cluster'

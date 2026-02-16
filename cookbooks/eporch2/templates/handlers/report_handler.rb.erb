@@ -5,13 +5,13 @@ module EpHandler
 
       node.rm('force_run_needed')
       node['metadata'].keys.each { |key| node.rm('metadata', key) }
-      node.save
+      # node.save
 
       case node['os']
       when 'linux'
-        lock_file = '/etc/chef/.chef_started'
+        lock_file = '/etc/cinc/.cinc_started'
       when 'windows'
-        lock_file = 'C:/chef/.chef_started'
+        lock_file = 'C:/cinc/.cinc_started'
       end
 
       ::File.delete(lock_file) if ::File.exist?(lock_file)

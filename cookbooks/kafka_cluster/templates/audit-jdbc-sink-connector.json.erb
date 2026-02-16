@@ -1,0 +1,19 @@
+{
+  "name": "<%= @connector_name %>",
+  "config": {
+    "connector.class": "<%= @connector_class %>",
+    "tasks.max": <%= @tasks_max %>,
+    "topics": "<%= @topics %>",
+    "connection.url": "<%= @connection_url %>",
+    "connection.user": "<%= @connection_user %>",
+    "connection.password": "<%= @connection_password %>",
+    "table.name.format": "<%= @table_name_format %>",
+    "auto.evolve": "<%= @auto_evolve %>",
+    "value.converter": "io.confluent.connect.avro.AvroConverter",
+    "value.converter.schema.registry.url": "<%= @schema_registry_url %>",
+    "transforms": "TimestampConverter",
+    "transforms.TimestampConverter.type": "org.apache.kafka.connect.transforms.TimestampConverter$Value",
+    "transforms.TimestampConverter.field": "<%= @timestamp_field %>",
+    "transforms.TimestampConverter.target.type": "Timestamp"
+  }
+}

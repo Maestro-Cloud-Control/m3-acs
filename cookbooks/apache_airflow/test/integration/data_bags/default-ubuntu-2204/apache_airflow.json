@@ -1,0 +1,6 @@
+{
+  "id": "apache_airflow",
+  "login_password": "admin",
+  "mysql_root_password": "somerootpass",
+  "mysql_user_password": "someuserpass"
+}

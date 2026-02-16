@@ -1,3 +1,4 @@
+unified_mode true
 resource_name :zabbix_client_attributes
 default_action :update
 

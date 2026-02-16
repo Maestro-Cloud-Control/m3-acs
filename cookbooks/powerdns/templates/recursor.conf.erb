@@ -1,0 +1,9 @@
+local-address=0.0.0.0
+local-port=53
+setuid=pdns
+setgid=pdns
+#forward-zones=<set_your_domain>=127.0.0.1:5300
+forward-zones-recurse=.=<%= @external_dns_servers %>
+#allow-from=127.0.0.1,10.0.0.0/8
+daemon=yes
+

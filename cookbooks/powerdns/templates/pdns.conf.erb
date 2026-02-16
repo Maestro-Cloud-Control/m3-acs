@@ -1,0 +1,26 @@
+launch=gpgsql
+local-address=127.0.0.1
+local-port=5300
+#allow-axfr-ips=127.0.0.1,10.0.0.0/8
+daemon=yes
+guardian=yes
+webserver=<%= @webserver_enabled ? 'yes' : 'no' %>
+webserver-address=<%= @webserver_address %>
+webserver-port=<%= @webserver_port %>
+webserver-allow-from=<%= @webserver_allow_from %>
+api=yes
+api-key=<%= @api_key %>
+setgid=pdns
+setuid=pdns
+security-poll-suffix=
+loglevel=4
+log-dns-details=no
+log-dns-queries=no
+version-string=powerdns
+<% case node['platform_family']
+   when 'rhel', 'fedora' %>
+include-dir=/etc/pdns/pdns.d
+<% when 'debian', 'ubuntu' %>
+include-dir=/etc/powerdns/pdns.d
+<% end %>
+

@@ -1,0 +1,11 @@
+{ 
+  "id": "strapiio",
+  "db_host": "test.hostname",
+  "db_port": "test.password",
+  "db_name": "test.dbname",
+  "db_username": "test.username",
+  "db_password": "test.password",
+  "git_username": "test.username",
+  "git_token": "test.token",
+  "git_branch": "develop"
+}

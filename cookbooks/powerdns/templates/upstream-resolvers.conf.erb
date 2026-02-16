@@ -1,0 +1,5 @@
+# Upstream DNS resolvers for queries not handled by forward-zones
+# Using Cloudflare (1.1.1.1) and Google (8.8.8.8) for all other DNS queries
+
+# Forward all queries for root zone (.) to these resolvers
+forward-zones-recurse+=.=1.1.1.1;8.8.8.8

@@ -1,0 +1,6 @@
+{ 
+  "id": "sonar",
+  "login_password": "test",
+  "db_user_password": "test",
+  "db_root_password": "test"
+}

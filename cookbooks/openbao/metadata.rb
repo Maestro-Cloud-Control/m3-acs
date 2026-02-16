@@ -1,0 +1,12 @@
+name 'openbao'
+maintainer 'The Authors'
+maintainer_email 'you@example.com'
+license 'All Rights Reserved'
+description 'Installs/Configures OpenBao'
+long_description 'Installs/Configures OpenBao'
+version '0.0.1'
+chef_version '>= 16.0'
+
+depends 'eporch2'
+depends 'bareos_server'
+depends 'elastic_stack_cluster'

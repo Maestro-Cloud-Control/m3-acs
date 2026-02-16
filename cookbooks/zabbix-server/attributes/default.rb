@@ -1,5 +1,5 @@
-branch = default['zabbix']['branch'] = '6.4'
-release = default['zabbix']['release'] = '6.4-1'
+branch = default['zabbix']['branch'] = '7.0'
+release = default['zabbix']['release'] = '7.0-2'
 
 default['zabbix']['debian']['release_package'] = "https://repo.zabbix.com/zabbix/#{branch}/#{node['platform']}/pool/main/z/zabbix-release/zabbix-release_#{release}+#{node['lsb']['id'].downcase}#{node['lsb']['release']}_all.deb"
 

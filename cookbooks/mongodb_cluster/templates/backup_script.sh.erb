@@ -1,0 +1,42 @@
+#!/bin/bash
+set -e
+
+ACTION="$1" #restore or backup
+PATH_ARG="$2"
+
+REPLICA_SET="<%= @replica_set_name %>"
+HOSTS="<%= @mongo_hosts %>"
+
+USER="<%= @username %>"
+PASSWORD="<%= @password %>"
+CA_CERT_PATH="<%= @ca_cert_path %>"
+SERVER_CERT_PATH="<%= @server_cert_path%>"
+
+MONGO_URI="${REPLICA_SET}/${HOSTS}"
+
+case "$ACTION" in
+  backup)
+    mkdir -p "$PATH_ARG"
+    mongodump \
+        --host "$MONGO_URI" \
+        --username "$USER" \
+        --password "$PASSWORD" \
+        --authenticationDatabase "admin" \
+        --ssl \
+        --sslCAFile "$CA_CERT_PATH" \
+        --sslPEMKeyFile "$SERVER_CERT_PATH" \
+        --out "$PATH_ARG"
+    ;;
+  restore)
+    mongorestore \
+      --host "$MONGO_URI" \
+      --username "$USER" \
+      --password "$PASSWORD" \
+      --authenticationDatabase "admin" \
+      --ssl \
+      --sslCAFile "$CA_CERT_PATH" \
+      --sslPEMKeyFile "$SERVER_CERT_PATH" \
+      --drop \
+      "$PATH_ARG"
+    ;;
+esac

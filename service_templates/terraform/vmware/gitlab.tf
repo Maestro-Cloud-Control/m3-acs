@@ -1,0 +1,137 @@
+terraform {
+  required_providers {
+    m3 = {
+      source = "Maestro-Cloud-Control/m3"
+    }
+  }
+}
+
+provider "m3" {}
+provider "random" {}
+
+resource "random_id" "unique_id" {
+  byte_length = 8
+}
+
+resource "m3_instance" "gitlab-instance" {
+  image = var.OS_image
+  name = var.instance_name
+  region = var.m3_regionName
+  tenant = var.m3_tenantName
+  shape = var.shape
+  enable_chef = true
+  key = var.key_name
+  owner = var.m3_owner
+  chef_profile = "gitlab"
+  additional_data = {
+    add_data_volume = var.add_data_volume
+    hostname = var.hostname
+    domain = var.domain  
+    configure_ssl = var.configure_ssl
+    use_pki_cert = var.use_pki_cert
+    vault_service_name = var.vault_service_name
+    admin_password = var.m3ahe_admin_password
+    enable_backup = var.enable_backup
+    backup_server = var.backup_server
+    enable_monitoring = var.enable_monitoring
+    monitoring_server = var.monitoring_server
+  }
+  tags = {
+    DeploymentType = "mcc-platform-service"
+    Environment = "mcc"
+  }
+}
+
+resource "m3_volume" "data-volume" {
+  count = var.add_data_volume ? 1 : 0
+  instance_id = m3_instance.gitlab-instance.id
+  name = "${var.instance_name}-data-volume-${random_id.unique_id.hex}"
+  region = var.m3_regionName
+  tenant = var.m3_tenantName
+  size_in_gb = var.data_volume_size
+  additional_data = {
+    "volume_type" = "gp3"
+    "volume_iops"  = "3000"
+    "volume_throughput" = "150"
+    "volume_size" = var.data_volume_size
+  }
+}
+
+variable "instance_name" {
+  description = "Instance name"
+  default     = "gitlabinstance"
+}
+variable "OS_image" {
+  description = "Instance OS image"
+  default     = "Ubuntu22.04_64-bit"
+}
+variable "shape" {
+  description = "Instance shape"
+  default     = "XL3"
+}
+variable "key_name" {
+  description = "key_name"
+}
+
+variable "add_data_volume" {
+  description = "Additional data volume"
+  default = true
+}
+variable "data_volume_size" {
+  description = "Data volume size"
+  default = "20"
+}
+
+variable "hostname" {
+  description = "Instance hostname"
+  default     = "gitlab"
+}
+variable "domain" {
+  description = "Instance domain"
+  default     = "example.com"
+}
+variable "configure_ssl" {
+  description = "Enable SSL for service"
+  default     = false
+}
+variable "use_pki_cert" {
+  description = "Request certificate from Vault PKI server"
+  default     = false
+}
+variable "vault_service_name" {
+  description = "Name of Vault certification server"
+  default     = "mcc-vault-server"
+}
+
+variable "m3ahe_admin_password" {
+  description = "Password for 'root' user (GitLab UI authentication)"
+  sensitive   = true
+}
+
+variable "enable_backup" {
+  description = "Enables integration with specified Backup server"
+  default     = true
+}
+variable "backup_server" {
+  description = "Name of Bareos server where new instance will be registered"
+  default     = "mcc-backup-server"
+}
+
+variable "enable_monitoring" {
+  description = "Enables integration with specified Backup server"
+  default     = true
+}
+variable "monitoring_server" {
+  description = "Name of ELK monitoring server where new instance will be registered"
+  default     = "mcc-monitoring-service"
+}
+
+variable "m3_tenantName" {
+  description = "Tenant name"
+}
+variable "m3_regionName" {
+  description = "Region name"
+}
+variable "m3_owner" {
+  description = "Owner"
+}

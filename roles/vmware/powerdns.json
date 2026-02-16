@@ -1,0 +1,20 @@
+{
+  "name": "powerdns",
+  "description": "PowerDNS Authoritative Server with PostgreSQL backend",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+    "powerdns": {
+      "data_volume_device": "/dev/sdb"
+    }
+  },
+  "override_attributes": {
+
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[powerdns]"
+  ],
+  "env_run_lists": {
+
+  }
+}

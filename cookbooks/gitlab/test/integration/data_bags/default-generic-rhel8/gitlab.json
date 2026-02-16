@@ -1,0 +1,6 @@
+{ 
+  "id": "git_server",
+  "admin_password": "P@ssw0rd",
+  "configure_ssh": "true",
+  "domain": "gitlab.example.com"
+}

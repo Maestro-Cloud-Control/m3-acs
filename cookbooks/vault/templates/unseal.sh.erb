@@ -1,0 +1,14 @@
+#!/bin/bash
+export VAULT_TOKEN=$(jq .root_token /opt/vault/secret.json)
+export UNSEAL_TOKEN=$(jq .keys_base64[0] /opt/vault/secret.json)
+
+generate_post_data()
+{
+  cat <<EOF
+{
+  "key" : $UNSEAL_TOKEN
+}
+EOF
+}
+
+curl --request POST --data "$(generate_post_data)" http://127.0.0.1:8200/v1/sys/unseal | jq

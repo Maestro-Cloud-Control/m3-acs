@@ -1,0 +1,19 @@
+{
+  "name": "vault_cluster_pki",
+  "description": "The role for systems that are Vault Cluster server as PKI server",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+
+  },
+  "override_attributes": {
+ 
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[vault_cluster_pki::default]"
+  ],
+  "env_run_lists": {
+
+  }
+}
+

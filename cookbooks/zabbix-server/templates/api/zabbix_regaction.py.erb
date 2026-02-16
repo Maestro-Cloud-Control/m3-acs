@@ -1,0 +1,81 @@
+from pyzabbix import ZabbixAPI
+
+
+# Helper function to get template IDs
+def get_template_ids(zapi, template_names):
+    template_ids = zapi.template.get(filter={"host": template_names}, output="extend")
+    return [{'templateid': template['templateid']} for template in template_ids]
+
+
+# Helper function to get group IDs
+def get_group_id(zapi, group_name):
+    groups = zapi.hostgroup.get(filter={"name": group_name}, output=["groupid"])
+    if not groups:
+        group_id = zapi.hostgroup.create({"name": group_name})['groupids'][0]
+        print(f"Created host group: {group_name} with ID: {group_id}")
+    else:
+        group_id = groups[0]['groupid']
+    return group_id
+
+
+# Create or update actions
+def create_or_update_action(zapi, action_name, conditions, template_ids, group_id):
+    actions = zapi.action.get(filter={"name": action_name})
+    action_properties = {
+        "name": action_name,
+        "eventsource": 2,
+        "status": 0,
+        "filter": {
+            "evaltype": 0,
+            "conditions": conditions
+        },
+        "operations": [
+            {"operationtype": 6, "optemplate": template_ids},
+            {"operationtype": 4, "opgroup": [{"groupid": group_id}]},
+            {"operationtype": 8}  # Enable host
+        ]
+    }
+    if actions:
+        action_id = actions[0]['actionid']
+        zapi.action.update(actionid=action_id, **action_properties)
+        print(f"Updated action ID: {action_id}")
+    else:
+        action = zapi.action.create(**action_properties)
+        print(f"Created action ID: {action['actionids'][0]}")
+
+
+def main():
+    # Zabbix server information
+    zabbix_server = 'http://localhost:<%= @port %>/'
+    username = 'Admin'
+    password = '<%= @password %>'
+
+    # Connect to Zabbix API
+    zapi = ZabbixAPI(zabbix_server)
+    zapi.session.verify = False  # Adjust as necessary for your SSL configuration
+    zapi.login(username, password)
+
+    # Define the template and group names
+    linux_template_names = ["Linux by Zabbix agent active", "ICMP Ping"]
+    windows_template_names = ["Windows by Zabbix agent active", "ICMP Ping"]
+
+    # Linux action
+    linux_conditions = [{"conditiontype": 24, "operator": 2, "value": "Linux"}]
+    linux_template_ids = get_template_ids(zapi, linux_template_names)
+    linux_group_id = get_group_id(zapi, "Linux servers")
+    create_or_update_action(zapi, "Auto Registration - Linux Servers", linux_conditions, linux_template_ids,
+                            linux_group_id)
+
+    # Windows action
+    windows_conditions = [{"conditiontype": 24, "operator": 2, "value": "Windows"}]
+    windows_template_ids = get_template_ids(zapi, windows_template_names)
+    windows_group_id = get_group_id(zapi, "Windows servers")
+    create_or_update_action(zapi, "Auto Registration - Windows Servers", windows_conditions, windows_template_ids,
+                            windows_group_id)
+
+    # Logout from Zabbix API
+    zapi.user.logout()
+
+
+if __name__ == "__main__":
+    main()

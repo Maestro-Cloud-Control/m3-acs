@@ -6,9 +6,9 @@
 #
 # Copyright:: 2020, All Rights Reserved.
 
-data_interface_datics 'datics' do
-  service 'docker_registry'
-  action :nothing
-end.run_action(:pull)
+# data_interface_datics 'datics' do
+#   service 'docker_registry'
+#   action :nothing
+# end.run_action(:pull)
 
 docker_acs_registry_search 'update'

@@ -9,12 +9,12 @@ default['unattended-upgrades']['admin_email'] = nil
 case node['os']
 when 'windows'
   default['eporch2']['config_dir'] = 'C:\\epconfig'
-  default['chef_client_path'] = 'C:\\opscode\\chef\\embedded\\bin\\ruby.exe C:\\opscode\\chef\\bin\\chef-client'
-  default['chef_client']['requires_local'] = ["c:/chef/start_handler.rb"]
+  default['chef_client_path'] = 'C:\\opscode\\cinc\\embedded\\bin\\ruby.exe C:\\opscode\\cinc\\bin\\cinc-client'
+  default['chef_client']['requires_local'] = ["c:/cinc/start_handler.rb"]
 when 'linux'
   default['eporch2']['config_dir'] = '/etc/epconfig/'
-  default['chef_client_path'] = '/opt/chef/bin/chef-client'
-  default['chef_client']['requires_local'] = ["/etc/chef/start_handler.rb"]
+  default['chef_client_path'] = '/opt/cinc/bin/cinc-client'
+  default['chef_client']['requires_local'] = ["/etc/cinc/start_handler.rb"]
 end
 
 default['epc_out']['dummy']['dummy'] = 'dummy_str'
@@ -34,4 +34,8 @@ default['chef_client']['logrotate']['frequency'] = 'hourly'
 
 override['chef_client']['config']['encrypted_data_bag_secret'] = \
   (Pathname(::File.dirname(Chef::Config['config_file'])) + 'secret').to_s
+
+default['eporch2']['chef_requires'] = []
+default['eporch2']['ohai_disabled_plugins'] = []
+default['eporch2']['ohai_optional_plugins'] = []
 

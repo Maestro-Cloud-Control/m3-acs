@@ -40,10 +40,35 @@ directory node['tomcat']['dir'] do
   recursive true
 end
 
+http_code = `curl -s -o /dev/null -w "%{http_code}" #{node['camunda']['source']}/`
+node.default['http_code'] = http_code
+
+log "Source URL returned code: #{http_code}" do
+  level :info
+end
+
+log 'Standard installation...' do
+  level :info
+  only_if { http_code.include?('200') }
+end
+
 remote_file '/tmp/camunda.tar.gz' do
   source node['camunda']['source']
   mode '644'
   action :create
+  only_if { http_code.include? '200' }
+end
+
+log 'Storage installation...' do
+  level :info
+  not_if { http_code.include?('200') }
+end
+
+remote_file '/tmp/camunda.tar.gz' do
+  source node['metadata']['common']['storage_url'] + node['camunda']['bin_path']
+  mode '644'
+  action :create
+  not_if { http_code.include? '200' }
 end
 
 bash 'unpack_camunda' do

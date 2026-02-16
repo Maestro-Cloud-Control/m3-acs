@@ -1,0 +1,10 @@
+#!/bin/bash
+
+cd /tmp/backups
+mv $(ls -1 | sort -r | head -n 1)/* .
+
+ls -la /tmp/backups
+
+curl -u "admin:$(cut -d '"' -f4 /root/backup_key)" \
+    -X POST -H "Content-Type: application/json"  \
+    -d @/root/import_settings.json "http://localhost:8081/artifactory/api/import/system"

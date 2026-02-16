@@ -1,0 +1,18 @@
+# Heartbeat ICMP (Ping) Monitor
+# Docs: https://www.elastic.co/guide/en/beats/heartbeat/current/monitor-icmp-options.html
+
+- type: icmp
+  id: <%= @monitor_id %>
+  name: <%= @monitor_name %>
+  schedule: '<%= @schedule || "@every 30s" %>'
+  
+  # Hosts to ping
+  hosts: <%= @hosts.to_json %>
+  
+  # Number of ICMP requests to send
+  wait: <%= @wait || "1s" %>
+  
+<% if defined?(@timeout) && @timeout -%>
+  # Ping timeout
+  timeout: <%= @timeout %>
+<% end -%>

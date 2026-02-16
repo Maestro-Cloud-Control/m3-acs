@@ -1,0 +1,15 @@
+{ 
+  "id": "minio",
+  "configure_ssl": "false",
+  "configure_kes": "false",
+  "minio_user_name": "admin",
+  "minio_user_password": "testpass123",
+  "minio_root_password": "testpass456",
+  "domain": "service.example.com",
+  "api_port": "9000",
+  "console_port": "443",
+  "vault_endpoint": "http://vault.example.com:8200",
+  "vault_kv_path": "kv",
+  "vault_auth_role_id": "9cef60fe-xxxx-xxxx-xxxx-ab0485cf9ef4",
+  "vault_auth_secret_id": "f2860f5f-xxxx-xxxx-xxxx-22fb339e06c3"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "lamp",
+  "app_gitrepo": "https://github.com/FaztWeb/php-mysql-crud.git",
+  "app_gitbranch": "master",
+  "mysql_db_name": "test",
+  "mysql_root_password": "test",
+  "mysql_username": "test2",
+  "mysql_user_password": "test2"
+}

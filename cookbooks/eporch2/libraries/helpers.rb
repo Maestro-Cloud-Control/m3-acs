@@ -40,5 +40,37 @@ module Eporch2
       shell.run_command
       shell.error! || shell.stdout
     end
+    
+    # Search for and retrieve Vault PKI service details
+    # Returns hash with :token and :url keys, or raises error if not found
+    def find_vault_pki_service(vault_service_name, max_tries: 30, sleep_interval: 10)
+      require 'chef/search/query'
+      query = Chef::Search::Query.new
+      tries = 0
+      
+      Chef::Log.info("Searching for Vault PKI service: #{vault_service_name}")
+      
+      until tries >= max_tries
+        search_result = query.search(:node, "vault_pki_vault_service_name:#{vault_service_name}")
+        
+        unless search_result.first.empty?
+          search_result.first.each do |found_node|
+            if found_node['vault_pki'] && found_node['vault_pki']['token'] && found_node['vault_pki']['url']
+              Chef::Log.info("Found Vault PKI node")
+              return {
+                token: found_node['vault_pki']['token'],
+                url: found_node['vault_pki']['url']
+              }
+            end
+          end
+        end
+        
+        Chef::Log.info("Waiting for Vault PKI service... (#{tries + 1}/#{max_tries})")
+        sleep sleep_interval
+        tries += 1
+      end
+      
+      raise "Failed to find Vault PKI service: #{vault_service_name}"
+    end
   end
 end

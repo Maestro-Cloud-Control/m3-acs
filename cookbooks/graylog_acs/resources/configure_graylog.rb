@@ -1,3 +1,5 @@
+unified_mode true
+
 property :retries, Integer
 property :retry_delay, Integer
 property :admin_password, String

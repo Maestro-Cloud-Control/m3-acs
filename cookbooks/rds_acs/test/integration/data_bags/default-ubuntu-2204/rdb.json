@@ -1,0 +1,18 @@
+{ 
+  "id": "rdb",
+  "mysql_root_password": "test",
+  "mysql_user_password": "test",
+  "mysql_init_script": "",
+  "mysql_db_name": "test",
+  "mysql_username": "test",
+  "mariadb_root_password": "test",
+  "mariadb_user_password": "test",
+  "mariadb_init_script": "",
+  "mariadb_db_name": "test",
+  "mariadb_username": "test",
+  "postgresql_root_password": "test",
+  "postgresql_user_password": "test",
+  "postgresql_init_script": "",
+  "postgresql_db_name": "test",
+  "postgresql_username": "test"
+}

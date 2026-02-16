@@ -1,0 +1,10 @@
+{ 
+  "id": "vault",
+  "configure_ssl": "false",
+  "domain": "vault.example.com",
+  "port": "8200",
+  "initialize_vault": "true",
+  "enable_autounseal": "true",
+  "vault_user_name": "admin",
+  "vault_user_password": "testpass123"
+}

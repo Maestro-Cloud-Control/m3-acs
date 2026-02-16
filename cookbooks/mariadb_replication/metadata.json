@@ -1,0 +1,36 @@
+{
+  "name": "mariadb_replication",
+  "description": "Installs/Configures mariadb_replication",
+  "long_description": "",
+  "maintainer": "",
+  "maintainer_email": "",
+  "license": "All Rights Reserved",
+  "platforms": {
+
+  },
+  "dependencies": {
+    "mariadb": "= 5.4.0"
+  },
+  "providing": {
+
+  },
+  "recipes": {
+
+  },
+  "version": "0.1.0",
+  "source_url": "",
+  "issues_url": "",
+  "privacy": false,
+  "chef_versions": [
+    [
+      ">= 16.0"
+    ]
+  ],
+  "ohai_versions": [
+
+  ],
+  "gems": [
+
+  ],
+  "eager_load_libraries": true
+}

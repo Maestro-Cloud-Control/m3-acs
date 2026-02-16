@@ -1,3 +1,4 @@
+unified_mode true
 provides :zabbix_client_install
 
 action :install do
@@ -5,7 +6,7 @@ action :install do
 
   case node['platform']
   when 'windows'
-    windows_package 'azazabbix-agent' do
+    windows_package 'zabbix-agent' do
       source node['zabbix-client']['win']['agent_url']
       installer_type :msi
       action :install
@@ -48,23 +49,28 @@ action :install do
       end
     end
 
-    package 'zabbix-agent' do
+    packages = %w(
+      zabbix-agent2
+      zabbix-agent2-plugin-*
+    )
+    
+    package packages do
       action :install
     end
 
     directory node['zabbix-client']['include_dir']
 
     # Install configuration
-    template '/etc/zabbix/zabbix_agentd.conf' do
+    template '/etc/zabbix/zabbix_agent2.conf' do
       source 'zabbix_agentd.conf.erb'
       owner 'root'
       group 'root'
       mode '644'
-      notifies :restart, 'service[zabbix-agent]', :delayed
+      notifies :restart, 'service[zabbix-agent2]', :delayed
     end
 
     # Define zabbix_agentd service
-    service 'zabbix-agent' do
+    service 'zabbix-agent2' do
       supports :status => true, :start => true, :stop => true, :restart => true
       action [:enable, :start]
     end
@@ -75,7 +81,7 @@ action :install do
       mode '0755'
       recursive true
       action :create
-      notifies :restart, 'service[zabbix-agent]', :delayed
+      notifies :restart, 'service[zabbix-agent2]', :delayed
     end
   end
 

@@ -6,6 +6,8 @@
 # All rights reserved - Do Not Redistribute
 #
 
+unified_mode true
+
 property :service, String, name_property: true
 property :data, Hash
 

@@ -1,0 +1,5 @@
+{ 
+  "id": "redis_sentinel_master",
+  "auth_password": "tes1231231231231t",
+  "master_password": "d76qgesei7q6giqh87hxqi2hx2a"
+}

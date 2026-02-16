@@ -1,0 +1,21 @@
+{
+    "name": "postgresql",
+    "description": "",
+    "json_class": "Chef::Role",
+    "default_attributes": {
+    },
+    "override_attributes": {
+        "postgresql": {
+            "data_device_name": "/dev/sdb",
+            "wal_device_name": "/dev/sdc"
+        }
+    },
+    "chef_type": "role",
+    "run_list": [
+        "recipe[postgresql_14::default]"
+    ],
+    "env_run_lists": {
+    }
+}
+  
+  

@@ -1,0 +1,12 @@
+# Filebeat configuration
+
+filebeat.config.modules:
+  path: ${path.config}/modules.d/*.yml
+  reload.enabled: false
+
+output.logstash:
+  hosts: ["localhost:5044"]
+
+setup.kibana:
+  host: "localhost:5601"
+

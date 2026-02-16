@@ -1,0 +1,110 @@
+# Kafka Connect Distributed Mode Configuration
+#
+# This file contains configuration for Kafka Connect in distributed mode.
+
+# Kafka bootstrap servers
+bootstrap.servers=<%= @bootstrap_servers %>
+
+# Unique name for the cluster
+group.id=<%= @group_id %>
+
+# Config providers for environment variable substitution
+config.providers=env
+config.providers.env.class=org.apache.kafka.common.config.provider.EnvVarConfigProvider
+
+# Converter configuration
+key.converter=org.apache.kafka.connect.json.JsonConverter
+value.converter=org.apache.kafka.connect.json.JsonConverter
+key.converter.schemas.enable=true
+value.converter.schemas.enable=true
+
+# Internal converter configuration (for storing offsets, configs, and status)
+internal.key.converter=org.apache.kafka.connect.json.JsonConverter
+internal.value.converter=org.apache.kafka.connect.json.JsonConverter
+internal.key.converter.schemas.enable=false
+internal.value.converter.schemas.enable=false
+
+# Storage topics for distributed mode
+config.storage.topic=<%= @config_storage_topic %>
+config.storage.replication.factor=<%= @config_storage_replication_factor %>
+config.storage.partitions=1
+
+offset.storage.topic=<%= @offset_storage_topic %>
+offset.storage.replication.factor=<%= @offset_storage_replication_factor %>
+offset.storage.partitions=25
+
+status.storage.topic=<%= @status_storage_topic %>
+status.storage.replication.factor=<%= @status_storage_replication_factor %>
+status.storage.partitions=5
+
+# Flush intervals
+offset.flush.interval.ms=10000
+offset.flush.timeout.ms=5000
+
+# REST API configuration
+rest.host.name=<%= @rest_host_name %>
+rest.port=<%= @rest_port %>
+
+# REST API SSL configuration
+listeners=https://<%= @rest_host_name %>:<%= @rest_port %>
+rest.advertised.host.name=<%= @rest_host_name %>
+rest.advertised.port=<%= @rest_port %>
+
+# SSL configuration for REST API
+ssl.keystore.location=<%= @ssl_keystore_location %>
+ssl.keystore.password=<%= @ssl_keystore_password %>
+ssl.key.password=<%= @ssl_keystore_password %>
+ssl.truststore.location=<%= @ssl_truststore_location %>
+ssl.truststore.password=<%= @ssl_truststore_password %>
+ssl.client.auth=required
+ 
+
+# SSL Security configuration
+security.protocol=SSL
+ssl.protocol=TLSv1.2
+ssl.truststore.location=<%= @ssl_truststore_location %>
+ssl.truststore.password=<%= @ssl_truststore_password %>
+ssl.keystore.location=<%= @ssl_keystore_location %>
+ssl.keystore.password=<%= @ssl_keystore_password %>
+ssl.key.password=<%= @ssl_keystore_password %>
+
+# Consumer SSL configuration
+consumer.security.protocol=SSL
+consumer.ssl.protocol=TLSv1.2
+consumer.ssl.truststore.location=<%= @ssl_truststore_location %>
+consumer.ssl.truststore.password=<%= @ssl_truststore_password %>
+consumer.ssl.keystore.location=<%= @ssl_keystore_location %>
+consumer.ssl.keystore.password=<%= @ssl_keystore_password %>
+consumer.ssl.key.password=<%= @ssl_keystore_password %>
+consumer.ssl.endpoint.identification.algorithm=
+
+# Producer SSL configuration
+producer.security.protocol=SSL
+producer.ssl.protocol=TLSv1.2
+producer.ssl.truststore.location=<%= @ssl_truststore_location %>
+producer.ssl.truststore.password=<%= @ssl_truststore_password %>
+producer.ssl.keystore.location=<%= @ssl_keystore_location %>
+producer.ssl.keystore.password=<%= @ssl_keystore_password %>
+producer.ssl.key.password=<%= @ssl_keystore_password %>
+producer.ssl.endpoint.identification.algorithm=
+
+# Admin client SSL configuration
+admin.security.protocol=SSL
+admin.ssl.protocol=TLSv1.2
+admin.ssl.truststore.location=<%= @ssl_truststore_location %>
+admin.ssl.truststore.password=<%= @ssl_truststore_password %>
+admin.ssl.keystore.location=<%= @ssl_keystore_location %>
+admin.ssl.keystore.password=<%= @ssl_keystore_password %>
+admin.ssl.key.password=<%= @ssl_keystore_password %>
+admin.ssl.endpoint.identification.algorithm=
+
+# Plugin path - dynamically generated from plugin paths list
+plugin.path=<%= @plugin_paths.join(',') %>
+
+# Timeout settings
+request.timeout.ms=20000
+retry.backoff.ms=500
+
+# Worker configuration
+task.shutdown.graceful.timeout.ms=10000
+offset.commit.interval.ms=10000

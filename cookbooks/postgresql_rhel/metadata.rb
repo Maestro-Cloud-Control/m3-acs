@@ -1,0 +1,10 @@
+name 'postgresql_rhel'
+maintainer 'The Authors'
+maintainer_email 'you@example.com'
+license 'All Rights Reserved'
+description 'Installs/Configures PostgreSQL 14'
+long_description 'Installs/Configures PostgreSQL 14'
+version '0.1.1'
+chef_version '>= 16.0'
+
+depends 'eporch2'

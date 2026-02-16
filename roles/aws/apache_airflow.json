@@ -1,0 +1,19 @@
+{
+  "name": "apache_airflow",
+  "description": "The role for systems that are Apache Airflow server",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+
+  },
+  "override_attributes": {
+ 
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[apache_airflow::default]",
+    "role[proxy]"
+  ],
+  "env_run_lists": {
+
+  }
+}

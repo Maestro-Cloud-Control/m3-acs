@@ -1,0 +1,5 @@
+#!/bin/bash
+
+cat <%= @keys_file %> | grep "^Unseal Key" | awk -F': ' '{print $2}' | while read key; do
+  vault operator unseal <%= @tls_option %> "$key"
+done

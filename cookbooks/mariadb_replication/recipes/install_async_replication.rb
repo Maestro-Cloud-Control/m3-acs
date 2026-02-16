@@ -1,27 +1,8 @@
+mariadb_repository 'installs repo' do
+  version node['mariadb']['version']
+end
+
 if node.role?('mariadb_async_primary')
-  secrets = begin
-    data_bag_item('mariadb_async', 'primary')
-            rescue Net::HTTPServerException, Chef::Exceptions::InvalidDataBagPath
-              [] # empty array for length comparison
-  end
-
-  if secrets['root_password'].empty? == false &&
-     secrets['server_id'].empty? == false &&
-     secrets['replication_user'].empty? == false &&
-     secrets['replication_password'].empty? == false
-
-    node.default['mariadb']['primary']['root']['password'] = secrets['root_password']
-    node.default['mariadb']['primary']['server_id'] = secrets['server_id']
-    node.default['mariadb']['primary']['replication']['user'] = secrets['replication_user']
-    node.default['mariadb']['primary']['replication']['password'] = secrets['replication_password']
-  else
-    Chef::Log.info('Some value in data bag is empty. Check databag')
-    raise 'Some value in data bag is empty. Check databag'
-  end
-
-  mariadb_repository 'install' do
-    version node['mariadb']['version']
-  end
 
   mariadb_server_install 'package' do
     action [:install, :create]
@@ -32,74 +13,68 @@ if node.role?('mariadb_async_primary')
   mariadb_server_configuration 'MariaDB Server Configuration' do
     version node['mariadb']['version']
     mysqld_bind_address '0.0.0.0'
-    replication_server_id node['mariadb']['primary']['server_id']
+    replication_server_id '1'
     replication_options node['mariadb']['replicate_deny']
   end
 
-  service 'mariadb' do
-    action [:stop, :start]
-  end
-
-  mariadb_database 'test_database' do
-    action :create
-    password node['mariadb']['primary']['root']['password']
-    sql <<-SQL
-    CREATE TABLE `test_table` (
-      `123123` INT NOT NULL AUTO_INCREMENT,
-      `1231` VARCHAR(255),
-      PRIMARY KEY (`123123`)
-    );
-    SQL
-  end
-
-  mariadb_user node['mariadb']['primary']['replication']['user'] do
+  # Replica user
+  mariadb_user node['mariadb']['replica']['user'] do
     ctrl_password node['mariadb']['primary']['root']['password']
-    password node['mariadb']['primary']['replication']['password']
+    password node['mariadb']['replica']['password']
     host '%'
     privileges [:all] # Also it's needed to fix problem with "replication slave" privilege in MySQL
     action :grant
   end
 
-  mariadb_database 'test_database2' do
-    action :create
-    password node['mariadb']['primary']['root']['password']
-    sql <<-SQL
-    CREATE TABLE `test_table2` (
-      `123123` INT NOT NULL AUTO_INCREMENT,
-      `1231` VARCHAR(255),
-      PRIMARY KEY (`123123`)
-    );
-    SQL
+  # Admin user
+  mariadb_user 'admin' do
+    ctrl_password node['mariadb']['primary']['root']['password']
+    password node['mariadb']['admin']['password']
+    host '%'
+    privileges [:all]
+    action :grant
   end
 end
 
 if node.role?('mariadb_async_replica')
 
-  secrets = begin
-    data_bag_item('mariadb_async', 'replica')
-            rescue Net::HTTPServerException, Chef::Exceptions::InvalidDataBagPath
-              [] # empty array for length comparison
-  end
+  node.default['mariadb']['is_replica'] = true
 
-  if secrets['server_id'].empty? == false &&
-     secrets['root_password'].empty? == false &&
-     secrets['replication_user'].empty? == false &&
-     secrets['replication_password'].empty? == false &&
-     secrets['primary_dns'].empty? == false
+  replica_node = search(:node, 'roles:mariadb_async_replica',
+    filter_result: {
+      server_id: %w{mariadb replica server_id}
+    }
+  )
 
-    node.default['mariadb']['replica']['server_id'] = secrets['server_id']
-    node.default['mariadb']['replica']['root']['password'] = secrets['root_password']
-    node.default['mariadb']['primary']['replication']['user'] = secrets['replication_user']
-    node.default['mariadb']['primary']['replication']['password'] = secrets['replication_password']
-    node.default['mariadb']['primary_address'] = secrets['primary_dns']
+  server_ids = replica_node.map{|x| x['server_id']}
+  Chef::Log.info(server_ids)
+  if server_ids.empty? == true
+    Chef::Log.info("===========================================================")
+    Chef::Log.info("No replica nodes detected. Setting server id = 2")
+    node.['mariadb']['replica']['server_id'] = 2
+    Chef::Log.info("===========================================================")
   else
-    Chef::Log.info('Some value in data bag is empty. Check databag')
-    raise 'Some value in data bag is empty. Check databag'
+    Chef::Log.info("===========================================================")
+    Chef::Log.info("Default server_id value: #{node['mariadb']['replica']['server_id']}")
+    node.override['mariadb']['replica']['server_id'] = server_ids.max() + 1
+    Chef::Log.info("New server_id value: #{node['mariadb']['replica']['server_id']}")
+    Chef::Log.info("===========================================================")
   end
 
-  mariadb_repository 'install' do
-    version node['mariadb']['version']
-  end
+  primary_node_fqdn = search(:node, 'roles:mariadb_async_primary',
+    filter_result: {
+      fqdn: %w(fqdn),
+    }
+  )
+  primary_node_fqdn = primary_node_fqdn.map{|x| x['fqdn']}
+  node.default['mariadb']['replica']['primary_node_fqdn'] = primary_node_fqdn[0]
+
+  Chef::Log.info("===========================================================")
+  Chef::Log.info("Primary node found: #{primary_node_fqdn[0]}")
+  Chef::Log.info("===========================================================")
+  Chef::Log.info("Server_ids found:: #{replica_node}")
+  Chef::Log.info("Maximum value of server_id from all replica nodes: #{server_ids.max}")
+  Chef::Log.info("===========================================================")
 
   mariadb_server_install 'package' do
     action [:install, :create]
@@ -109,7 +84,7 @@ if node.role?('mariadb_async_replica')
 
   mariadb_server_configuration 'MariaDB Server Configuration' do
     version node['mariadb']['version']
-    replication_server_id node['mariadb']['replica']['server_id']
+    replication_server_id node['mariadb']['replica']['server_id'].to_s
     replication_options node['mariadb']['replicate_deny']
   end
 
@@ -119,17 +94,28 @@ if node.role?('mariadb_async_replica')
     action :query
   end
 
-  service 'mariadb' do
-    action [:stop, :start]
-  end
-
   mariadb_replication "slave_#{node['hostname']}" do
     action [:add, :start]
     password node['mariadb']['replica']['root']['password']
-    master_user node['mariadb']['primary']['replication']['user']
-    master_password node['mariadb']['primary']['replication']['password']
-    master_host node['mariadb']['primary_address']
+    master_user node['mariadb']['replica']['user']
+    master_password node['mariadb']['replica']['password']
+    master_host node['mariadb']['replica']['primary_node_fqdn']
     master_use_gtid 'current_pos'
     master_connect_retry '10'
   end
+
+  # Admin user
+  mariadb_user 'admin' do
+    ctrl_password node['mariadb']['primary']['root']['password']
+    password node['mariadb']['admin']['password']
+    host '%'
+    privileges [:all]
+    action :grant
+  end
 end
+
+service 'mariadb' do
+  action :start
+end
+
+include_recipe 'mariadb_replication::ssl'

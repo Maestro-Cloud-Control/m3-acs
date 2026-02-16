@@ -1,0 +1,37 @@
+{
+  "name": "docker_registry_acs",
+  "description": "Installs/Configures docker_registry_acs",
+  "long_description": "",
+  "maintainer": "",
+  "maintainer_email": "",
+  "license": "All rights reserved",
+  "platforms": {
+
+  },
+  "dependencies": {
+    "ssl_certificate": "= 2.3.0",
+    "docker_acs": ">= 0.0.0",
+    "eporch2": ">= 0.0.0"
+
+  },
+  "providing": {
+
+  },
+  "recipes": {
+
+  },
+  "version": "0.4.1",
+  "source_url": "",
+  "issues_url": "",
+  "privacy": false,
+  "chef_versions": [
+
+  ],
+  "ohai_versions": [
+
+  ],
+  "gems": [
+
+  ],
+  "eager_load_libraries": true
+}

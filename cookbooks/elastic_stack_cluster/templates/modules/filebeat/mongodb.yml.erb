@@ -1,0 +1,18 @@
+# Module: mongodb
+# Docs: https://www.elastic.co/guide/en/beats/filebeat/8.19/filebeat-module-mongodb.html
+
+- module: mongodb
+  # All logs
+  log:
+    enabled: <%= @log_enabled ? 'true' : 'false' %>
+
+    # Set custom paths for the log files. If left empty,
+    # Filebeat will choose the paths depending on your OS.
+<% if @log_paths && !@log_paths.empty? -%>
+    var.paths:
+<% @log_paths.each do |path| -%>
+      - <%= path %>
+<% end -%>
+<% else -%>
+    #var.paths:
+<% end -%>

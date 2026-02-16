@@ -5,9 +5,9 @@ class Chef
       def report
         case node['os']
         when 'linux'
-          lock_file = '/etc/chef/.chef_started'
+          lock_file = '/etc/cinc/.cinc_started'
         when 'windows'
-          lock_file = 'C:/chef/.chef_started'
+          lock_file = 'C:/cinc/.cinc_started'
         end
 
         unless ::File.exist?(lock_file)
@@ -24,7 +24,8 @@ class Chef
             http.open_timeout = 5
             http.read_timeout = 5
             request = Net::HTTP::Post.new("<%= @startrun_url %>")
-            request.body = 'name=' + node.name + '&state=started&node_data={\'node_roles\':[\'' + node['roles'].join(',') + '\']}'
+            # request.body = 'name=' + node.name + '&state=started&node_data={\"node_roles\":[\"' + node['roles'].join(',') + '\"]}'
+            request.body = 'name=' + node.name + '&state=started&node_data={\"node_roles\":[\"' + Array(node['roles']).join(',') + '\"]}'
             Chef::Log.info('Request body is: ' + request.body)
             result = http.request(request)
             if result.code == '200'

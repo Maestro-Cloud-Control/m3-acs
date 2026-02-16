@@ -1,0 +1,55 @@
+# Schema Registry Configuration Properties
+#
+# Listeners - Schema Registry HTTPS endpoint
+listeners=<%= @protocol %>://0.0.0.0:<%= @port + 1 %>
+
+# Host name to publish to ZooKeeper for clients to use
+# This is used for the URLs clients use to access Schema Registry
+host.name=kafka<%= @node_id %>.<%= @domain %>
+
+inter.instance.protocol=https
+
+# Kafka broker endpoints
+kafkastore.bootstrap.servers=<%= @bootstrap_servers %>
+
+# Topic to store schemas
+kafkastore.topic=<%= @kafka_store_topic %>
+kafkastore.topic.replication.factor=<%= @kafka_store_replication_factor %>
+
+# Schema compatibility level
+# Valid values: BACKWARD, BACKWARD_TRANSITIVE, FORWARD, FORWARD_TRANSITIVE, FULL, FULL_TRANSITIVE, NONE
+schema.compatibility.level=<%= @schema_compatibility_level %>
+
+# Leader eligibility (whether this node can become the leader)
+leader.eligibility=<%= @leader_eligibility %>
+
+# Schema Registry HTTPS/SSL Configuration
+ssl.keystore.location=<%= @ssl_keystore_location %>
+ssl.keystore.password=<%= @ssl_keystore_password %>
+ssl.key.password=<%= @ssl_key_password %>
+ssl.truststore.location=<%= @ssl_truststore_location %>
+ssl.truststore.password=<%= @ssl_truststore_password %>
+
+# SSL client authentication (optional)
+ssl.client.auth=true
+
+# Kafka Store SSL Configuration
+kafkastore.security.protocol=SSL
+kafkastore.ssl.truststore.location=<%= @ssl_truststore_location %>
+kafkastore.ssl.truststore.password=<%= @ssl_truststore_password %>
+kafkastore.ssl.keystore.location=<%= @ssl_keystore_location %>
+kafkastore.ssl.keystore.password=<%= @ssl_keystore_password %>
+kafkastore.ssl.key.password=<%= @ssl_key_password %>
+
+# SSL endpoint identification algorithm (leave empty to disable hostname verification)
+kafkastore.ssl.endpoint.identification.algorithm=
+
+# Access control allow origin
+access.control.allow.origin=*
+access.control.allow.methods=GET,POST,PUT,DELETE,OPTIONS
+
+# Schema Registry group ID
+schema.registry.group.id=schema-registry
+
+# Debugging
+debug=false

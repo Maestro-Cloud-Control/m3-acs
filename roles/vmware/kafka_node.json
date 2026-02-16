@@ -1,0 +1,18 @@
+{
+  "name": "kafka_node",
+  "description": "",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+  },
+  "override_attributes": {
+    "kafka": {
+      "data_device": "/dev/sdb"
+    }
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[kafka_cluster]"
+  ],
+  "env_run_lists": {
+  }
+}

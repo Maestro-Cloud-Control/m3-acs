@@ -8,10 +8,10 @@ include_recipe 'docker_acs::install_docker'
 include_recipe 'docker_acs::ssl_config'
 include_recipe 'docker_acs::get_keys'
 
-data_interface_datics 'datics' do
-  service "docker_master_#{node['metadata']['docker']['cluster_id']}"
-  action :push
-end
+# data_interface_datics 'datics' do
+#   service "docker_master_#{node['metadata']['docker']['cluster_id']}"
+#   action :push
+# end
 
 service 'docker' do
   provider Chef::Provider::Service::Systemd

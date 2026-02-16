@@ -1,0 +1,5 @@
+source 'https://supermarket.chef.io'
+metadata
+
+cookbook 'eporch2', path: '../eporch2'
+cookbook 'elastic_stack_cluster', path: '../elastic_stack_cluster'

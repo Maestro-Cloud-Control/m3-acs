@@ -9,7 +9,6 @@
 
 mariadb_repository 'MariaDB Repository' do
   version node['rds_acs']['mariadb']['version']
-  apt_repository_uri "http://mirror.netcologne.de/mariadb/repo"
 end
 
 mariadb_server_install 'MariaDB Server install' do

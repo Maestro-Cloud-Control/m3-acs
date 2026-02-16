@@ -4,7 +4,7 @@
 #
 # Copyright:: 2019, All Rights Reserved.
 
-node.save
+# node.save
 
 eporch2_meta_data 'meta_data' do
   name 'common'
@@ -21,12 +21,22 @@ end.run_action(:update)
 directory node['eporch2']['config_dir']
 # include_recipe 'eporch2::gpg'
 include_recipe 'eporch2::cleanup'
-include_recipe 'chef-client'
-include_recipe 'chef-client::config'
+# include_recipe 'chef-client'
+# include_recipe 'chef-client::config'
 
 edit_resource(:template, "#{node['chef_client']['conf_dir']}/client.rb") do
   cookbook 'eporch2'
+  variables(
+    chef_requires: node['eporch2']['chef_requires'],
+    ohai_disabled_plugins: node['eporch2']['ohai_disabled_plugins'],
+    ohai_optional_plugins: node['eporch2']['ohai_optional_plugins'],
+    chef_config: node['chef_client']['config']
+  )
 end
+
+# edit_resource(:template, "#{node['chef_client']['conf_dir']}/client.rb") do
+#   cookbook 'eporch2'
+# end
 
 case node['platform_family']
 when 'debian'
@@ -36,9 +46,9 @@ when 'debian'
   include_recipe 'unattended-upgrades'
 
   execute 'hold chef-client' do
-    command "apt-mark hold chef \
-      && touch #{Chef::Config[:file_cache_path]}/chef_hold.sem"
-    creates "#{Chef::Config[:file_cache_path]}/chef_hold.sem"
+    command "apt-mark hold cinc \
+      && touch #{Chef::Config[:file_cache_path]}/cinc_hold.sem"
+    creates "#{Chef::Config[:file_cache_path]}/cinc_hold.sem"
   end
 when 'rhel'
   if node['platform_version'].to_f >= 8
@@ -68,9 +78,9 @@ end
 # https://www.zoocha.com/news/fixing-issues-multiple-servers-caused-recently-expired-root-certificate
 if node['own']['chef']['certificates_bundle'].empty?
   execute 'update Chef own set of CA certificates bundle' do
-    command 'cp /etc/ssl/certs/ca-certificates.crt /opt/chef/embedded/ssl/certs/cacert.pem'
+    command 'cp /etc/ssl/certs/ca-certificates.crt /opt/cinc/embedded/ssl/certs/cacert.pem'
     action :run
-    only_if { ::Dir.exist?('/opt/chef/embedded/ssl/certs/') }
+    only_if { ::Dir.exist?('/opt/cinc/embedded/ssl/certs/') }
     only_if { ::File.exist?('/etc/ssl/certs/ca-certificates.crt') }
   end
 

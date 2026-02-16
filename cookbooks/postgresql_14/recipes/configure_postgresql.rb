@@ -1,0 +1,321 @@
+#
+# Cookbook:: postgresql_cluster
+# Recipe:: configure_master
+#
+# Copyright:: 2025, The Authors, All Rights Reserved.
+
+unique_id = node['metadata']['postgresql']['unique_id']
+port = node['metadata']['postgresql']['port']
+hostname = node['metadata']['postgresql']['hostname']
+domain = node['metadata']['postgresql']['domain']
+configure_ssl = node['metadata']['postgresql']['configure_ssl'] == 'true'
+use_pki_cert = node['metadata']['postgresql']['use_pki_cert'] == 'true'
+vault_service_name = node['metadata']['postgresql']['vault_service_name']
+admin_user_name = node['metadata']['postgresql']['admin_user_name']
+admin_user_password = node['metadata']['postgresql']['admin_user_password']
+database_name = node['metadata']['postgresql']['db_name']
+
+[
+  node['postgresql']['data_dir'],
+  node['postgresql']['wal_dir'],
+  node['postgresql']['conf_dir']
+].each do |dir|
+  directory dir do
+    owner node['postgresql']['user']
+    group node['postgresql']['group']
+    mode '0700'
+    action :create
+    recursive true
+  end
+end
+
+directory node['postgresql']['log_directory'] do
+  owner node['postgresql']['user']
+  group node['postgresql']['group']
+  mode '0755'
+  recursive true
+  action :create
+end
+
+execute 'Initialize PostgreSQL data directory' do
+  command <<-EOF
+    #{node['postgresql']['bin_dir']}/initdb -D #{node['postgresql']['data_dir']}
+  EOF
+  user node['postgresql']['user']
+  live_stream true
+  # only_if { %w[rhel fedora].include?(node['platform_family']) && Dir.exist?(node['postgresql']['data_dir']) && Dir.empty?(node['postgresql']['data_dir']) }
+  only_if { Dir.exist?(node['postgresql']['data_dir']) && Dir.empty?(node['postgresql']['data_dir']) }
+end
+
+execute 'move_pg_wal_to_wal_dir' do
+  command <<-EOF
+    mv #{node['postgresql']['data_dir']}/pg_wal #{node['postgresql']['wal_dir']}/pg_wal
+    ln -s #{node['postgresql']['wal_dir']}/pg_wal #{node['postgresql']['data_dir']}/pg_wal
+    chown -R #{node['postgresql']['user']}:#{node['postgresql']['group']} #{node['postgresql']['wal_dir']}/pg_wal
+    chmod -R 0700 #{node['postgresql']['wal_dir']}/pg_wal
+  EOF
+  only_if { Dir.exist?("#{node['postgresql']['data_dir']}/pg_wal") && !Dir.empty?("#{node['postgresql']['data_dir']}/pg_wal") }
+  not_if { ::File.symlink?("#{node['postgresql']['data_dir']}/pg_wal") }
+end
+
+# Remove previous entries from /etc/hosts
+execute 'Remove previous entries from /etc/hosts' do
+  command <<-EOF
+    sed -i '/# Beats hosts:/d' /etc/hosts
+    #{domain.include?(',') ?
+      domain.split(',').map { |d| "sed -i '/\\.#{d}$/d' /etc/hosts" }.join(' && ') :
+      "sed -i '/\\.#{domain}$/d' /etc/hosts"}
+  EOF
+  action :run
+end
+
+# Add new entries to /etc/hosts
+execute 'Add new entries to /etc/hosts' do
+  command domain.include?(',') ?
+          domain.split(',').map { |d| "echo '#{node['ipaddress']}\t#{d}' >> /etc/hosts" }.join(' && ') : 
+          "echo '#{node['ipaddress']}\tpostgresql.#{domain}' >> /etc/hosts && echo '#{node['ipaddress']}\tpostgresql.internal.#{domain}' >> /etc/hosts"
+  action :run
+end
+
+# SSL Certificate generation
+log "Configuring SSL certificates on node"
+
+if configure_ssl 
+  if use_pki_cert
+    ruby_block 'Retrieve Vault PKI credentials' do
+      block do
+        extend Eporch2::Helpers
+        vault_details = find_vault_pki_service(vault_service_name)
+        node.run_state['vault_pki_token'] = vault_details[:token]
+        node.run_state['vault_pki_url'] = vault_details[:url]
+        Chef::Log.info("Using Vault PKI server at #{vault_details[:url]}")
+      end
+      action :run
+    end
+
+    directory node['postgresql']['certs_dir'] + '/CAs' do  
+      owner node['postgresql']['user']
+      group node['postgresql']['group']
+      mode '0700'
+      recursive true
+      action :create
+    end
+
+    # Retrieve PostgreSQL mTLS certificates from Vault PKI
+    vault_certificates "#{hostname}.#{domain}" do
+      certificate_type 'mtls'
+      fqdn "#{hostname}.#{domain}"
+      alt_names ["#{hostname}.#{domain}"]
+      pki_server_uri lazy { node.run_state['vault_pki_url'] }
+      access_token lazy { node.run_state['vault_pki_token'] }
+      output_dir node['postgresql']['certs_dir']
+      cert_filename 'public.crt'
+      key_filename 'private.key'
+      ca_filename 'CAs/public.crt'
+      owner node['postgresql']['user']
+      group node['postgresql']['group']
+      mode '0600'
+    end
+  else
+    certs node['postgresql']['certs_dir'] do
+      ca_common_name 'PostgreSQL Root CA'
+      server_common_name 'PostgreSQL Server Certificate'
+      client_common_name 'PostgreSQL Client Certificate'
+      key_size 2048
+      ca_validity_days 3650
+      cert_validity_days 3650
+      owner node['postgresql']['user']
+      group node['postgresql']['group']
+      domain domain
+      san_dns domain.include?(',') ? domain.split(',') : ["#{hostname}.#{domain}", "postgresql.#{domain}", node['fqdn']]
+      action [:create, :organize]
+      not_if { ::File.exist?("#{node['postgresql']['certs_dir']}/public.crt") }
+    end
+  end
+end
+
+# Configure PostgreSQL settings
+template "#{node['postgresql']['conf_dir']}/postgresql.conf" do
+  source 'postgresql.conf.erb'
+  variables({
+    data_directory: node['postgresql']['data_dir'],
+    hba_file: node['postgresql']['conf_dir'] + '/pg_hba.conf',
+    ident_file: node['postgresql']['conf_dir'] + '/pg_ident.conf',
+    pid_file: node['postgresql']['pid_path'],
+    listen_addresses: node['postgresql']['listen_addresses'],
+    port: port,
+    max_connections: node['postgresql']['max_connections'],
+    wal_level: node['postgresql']['wal_level'],
+    max_wal_senders: node['postgresql']['max_wal_senders'],
+    max_replication_slots: node['postgresql']['max_replication_slots'],
+    hot_standby: node['postgresql']['hot_standby'],
+    hot_standby_feedback: node['postgresql']['hot_standby_feedback'],
+    shared_buffers: node['postgresql']['shared_buffers'],
+    effective_cache_size: node['postgresql']['effective_cache_size'],
+    maintenance_work_mem: node['postgresql']['maintenance_work_mem'],
+    checkpoint_completion_target: node['postgresql']['checkpoint_completion_target'],
+    wal_buffers: node['postgresql']['wal_buffers'],
+    default_statistics_target: node['postgresql']['default_statistics_target'],
+    random_page_cost: node['postgresql']['random_page_cost'],
+    effective_io_concurrency: node['postgresql']['effective_io_concurrency'],
+    password_encryption: node['postgresql']['password_encryption'],
+    ssl: configure_ssl ? 'on' : 'off',
+    ssl_cert_file: configure_ssl ? node['postgresql']['ssl_cert_file'] : nil,
+    ssl_key_file: configure_ssl ? node['postgresql']['ssl_key_file'] : nil,
+    ssl_ca_file: configure_ssl ? node['postgresql']['ssl_ca_file'] : nil,
+    log_destination: node['postgresql']['log_destination'],
+    logging_collector: node['postgresql']['logging_collector'],
+    log_directory: node['postgresql']['log_directory'],
+    log_filename: node['postgresql']['log_filename'],
+    log_file_mode: node['postgresql']['log_file_mode'],
+    log_truncate_on_rotation: node['postgresql']['log_truncate_on_rotation'],
+    log_rotation_age: node['postgresql']['log_rotation_age'],
+    log_rotation_size: node['postgresql']['log_rotation_size'],
+    log_min_messages: node['postgresql']['log_min_messages'],
+    log_min_duration_statement: node['postgresql']['log_min_duration_statement'],
+    log_connections: node['postgresql']['log_connections'],
+    log_disconnections: node['postgresql']['log_disconnections'],
+    log_duration: node['postgresql']['log_duration'],
+    log_hostname: node['postgresql']['log_hostname'],
+    log_line_prefix: node['postgresql']['log_line_prefix'],
+    log_statement: node['postgresql']['log_statement'],
+    log_timezone: node['postgresql']['log_timezone']
+  })
+  owner node['postgresql']['user']
+  group node['postgresql']['group']
+  mode '0644'
+  sensitive true
+  action :create
+end
+
+# Create runtime directory for PostgreSQL
+directory '/run/postgresql' do
+  owner node['postgresql']['user']
+  group node['postgresql']['group']
+  mode '2775'
+  recursive true
+  action :create
+end
+
+execute "Fix permissions on data and wal directories" do
+  command <<-EOF
+    chown -R #{node['postgresql']['user']}:#{node['postgresql']['group']} #{node['postgresql']['data_dir']}
+    chown -R #{node['postgresql']['user']}:#{node['postgresql']['group']} #{node['postgresql']['wal_dir']}
+    chown -R #{node['postgresql']['user']}:#{node['postgresql']['group']} #{node['postgresql']['log_directory']}
+    chmod 2775 /run/postgresql
+  EOF
+  action :run
+end
+
+# Fix AppArmor for Ubuntu systems
+execute 'Disable AppArmor for PostgreSQL' do
+  command <<-EOF
+    if [ -f /etc/apparmor.d/usr.lib.postgresql.* ]; then
+      ln -sf /etc/apparmor.d/usr.lib.postgresql.* /etc/apparmor.d/disable/ 2>/dev/null || true
+      apparmor_parser -R /etc/apparmor.d/usr.lib.postgresql.* 2>/dev/null || true
+      systemctl reload apparmor 2>/dev/null || true
+    fi
+  EOF
+  action :run
+  only_if { %w[debian ubuntu].include?(node['platform_family']) }
+end
+
+# Restore security context for RHEL-based systems
+execute 'Restore security context' do
+  command <<-EOF
+    restorecon -R #{node['postgresql']['data_dir']}
+    semanage fcontext -a -t postgresql_db_t "#{node['postgresql']['wal_dir']}(/.*)?" 2>/dev/null || true
+    restorecon -R #{node['postgresql']['wal_dir']}
+    semanage fcontext -a -t postgresql_var_run_t "/run/postgresql(/.*)?" 2>/dev/null || true
+    restorecon -R /run/postgresql
+  EOF
+  action :run
+  only_if { %w[rhel fedora].include?(node['platform_family']) }
+end
+
+# Allow PostgreSQL port through firewall on RHEL-based systems
+execute 'Allow PostgreSQL port through firewall' do
+  command <<-EOF
+    firewall-cmd --permanent --add-port=#{port}/tcp
+    firewall-cmd --reload
+  EOF
+  action :run
+  only_if { %w[rhel fedora].include?(node['platform_family']) }
+  only_if 'command -v firewall-cmd'
+end
+
+# Fix systemd service file for Ubuntu/Debian
+if %w[debian ubuntu].include?(node['platform_family'])
+  directory "/etc/postgresql/#{node['postgresql']['version']}/main" do
+    owner node['postgresql']['user']
+    group node['postgresql']['group']
+    recursive true
+    action :create
+  end
+
+  link "/etc/postgresql/#{node['postgresql']['version']}/main/postgresql.conf" do
+    to "#{node['postgresql']['conf_dir']}/postgresql.conf"
+    owner node['postgresql']['user']
+    group node['postgresql']['group']
+    action :create
+  end
+
+  directory '/etc/systemd/system/postgresql@.service.d' do
+    owner 'root'
+    group 'root'
+    mode '0755'
+    recursive true
+    action :create
+  end
+
+  file '/etc/systemd/system/postgresql@.service.d/override.conf' do
+    content <<-OVERRIDE
+[Service]
+TimeoutStartSec=300
+PIDFile=/run/postgresql/%i.pid
+    OVERRIDE
+    owner 'root'
+    group 'root'
+    mode '0644'
+    action :create
+    notifies :run, 'execute[systemctl daemon-reload postgresql]', :immediately
+  end
+
+  execute 'systemctl daemon-reload postgresql' do
+    command 'systemctl daemon-reload'
+    action :nothing
+  end
+end
+
+hba_file = node['postgresql']['hba_file']
+connection_type = configure_ssl ? 'hostssl' : 'host'
+auth_options = configure_ssl ? 'clientcert=verify-ca' : ''
+
+
+# Update /etc/hosts with cluster nodes
+execute 'Add host based auth entries' do
+  command <<-EOF
+    echo '#{connection_type} all admin 0.0.0.0/0 scram-sha-256 #{auth_options}' >> #{node['postgresql']['conf_dir']}/pg_hba.conf
+  EOF
+  not_if "grep -q '#{connection_type} all admin' #{node['postgresql']['conf_dir']}/pg_hba.conf"
+end
+
+service node['postgresql']['service_name'] do
+  action :start
+end
+
+# Create users and database using psql commands
+execute 'create_admin_user' do
+  command "#{node['postgresql']['bin_dir']}/psql -c \"CREATE USER \\\"#{admin_user_name}\\\" WITH SUPERUSER CREATEDB CREATEROLE LOGIN PASSWORD '#{admin_user_password}';\""
+  user node['postgresql']['user']
+  sensitive true
+  not_if "#{node['postgresql']['bin_dir']}/psql -t -c \"SELECT 1 FROM pg_roles WHERE rolname='#{admin_user_name}'\" | grep -q 1", :user => node['postgresql']['user'], :environment => {'PGDATA' => node['postgresql']['data_dir']}
+end
+
+execute 'create_database' do
+  command "#{node['postgresql']['bin_dir']}/psql -c \"CREATE DATABASE \\\"#{database_name}\\\";\""
+  user node['postgresql']['user']
+  live_stream true
+  not_if "#{node['postgresql']['bin_dir']}/psql -t -c \"SELECT 1 FROM pg_database WHERE datname='#{database_name}'\" | grep -q 1", :user => node['postgresql']['user'], :environment => {'PGDATA' => node['postgresql']['data_dir']}
+end
+

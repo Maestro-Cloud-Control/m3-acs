@@ -1,3 +1,19 @@
-## Redis is an open source, advanced key-value store and an apt solution for building highperformance, scalable web applications.
+# Name: Redis
 
-`Redis is an open source (BSD licensed), in-memory data structure store used as a database, cache, message broker, and streaming engine. Redis provides data structures such as strings, hashes, lists, sets, sorted sets with range queries, bitmaps, hyperloglogs, geospatial indexes, and streams.`
+## Short description:
+### High-performance, in-memory data store used as a database, cache, and message broker
+
+## Description:
+### Redis is an open-source, in-memory key-value store known for its exceptional speed and performance. Its versatility allows it to be used as a database, a distributed cache, or a message broker in applications requiring low-latency responses. Redis supports various data structures, including strings, hashes, lists, sets, and sorted sets, offering developers flexible solutions for their needs. With features like pub/sub messaging, Lua scripting, persistence, and replication, Redis is widely adopted for diverse use cases such as caching, real-time analytics, and session management.
+# Supported OS images:
+```
+Ubuntu22.04_64-bit
+RHEL8_64-bit
+RHEL9_64-bit
+```
+
+## Instructions:
+### After the Redis PaaS service is created:
+1. Use the provided public IPv4 address or public DNS name to connect to the Redis instance.
+2. Depending on the setup, you may need to authenticate using the Redis password (sent to your email or provided via the service dashboard):
+3. Use `redis-cli` with provided credentials to connect.

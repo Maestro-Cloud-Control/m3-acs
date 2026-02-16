@@ -1,0 +1,19 @@
+[ req ]
+distinguished_name = req_distinguished_name
+req_extensions = v3_req
+prompt = no
+
+[ req_distinguished_name ]
+CN = kafka.<%= @domain %>
+
+[ v3_req ]
+subjectAltName = @alt_names
+
+[alt_names]
+DNS.1 = kafka.<%= @domain %>
+DNS.2 = kafka1.<%= @domain %>
+DNS.3 = kafka2.<%= @domain %>
+DNS.4 = kafka3.<%= @domain %>
+<% @ip_addresses.each_with_index do |ip, index| -%>
+IP.<%= index + 1 %> = <%= ip %>
+<% end -%>

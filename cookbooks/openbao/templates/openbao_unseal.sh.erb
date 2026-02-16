@@ -1,0 +1,53 @@
+#!/bin/bash
+set -x
+
+#  OpenBao Address (HTTP(S) endpoint)
+export VAULT_ADDR="<%= @openbao_addr %>"
+<% if @openbao_cacert %>
+export VAULT_CACERT="<%= @openbao_cacert %>"
+<% end %>
+
+# Wait for OpenBao to be ready
+echo "Waiting for OpenBao service to be ready..."
+attempt=0
+max_attempts=60
+until bao status 2>&1 | grep -E "(Sealed|Initialized)" > /dev/null; do
+  attempt=$((attempt + 1))
+  if [ $attempt -ge $max_attempts ]; then
+    echo "ERROR: OpenBao service failed to start within 5 minutes"
+    echo "Last OpenBao status output:"
+    bao status 2>&1 || echo "bao status command failed"
+    exit 1
+  fi
+  echo "OpenBao service not ready yet, waiting... (attempt $attempt/$max_attempts)"
+  sleep 5
+done
+echo "OpenBao service is ready"
+
+# Check if OpenBao is already unsealed
+echo "Checking OpenBao seal status..."
+if bao status | grep -q "Sealed.*false"; then
+  echo "OpenBao is already unsealed"
+  exit 0
+elif bao status | grep -q "Sealed.*true"; then
+  echo "OpenBao is sealed, proceeding with unseal process..."
+else
+  echo "Unable to determine OpenBao seal status"
+  bao status
+  exit 1
+fi
+
+<% if @keys_file %>
+# Unseal OpenBao with keys from file
+if [ -f "<%= @keys_file %>" ]; then
+  grep "^Unseal Key" <%= @keys_file %> | awk -F': ' '{print $2}' | while read key; do
+    bao operator unseal "$key" > /dev/null
+  done
+else
+  echo "Keys file not found: <%= @keys_file %>"
+  exit 1
+fi
+<% else %>
+<% end %>
+
+echo "OpenBao unseal process completed"

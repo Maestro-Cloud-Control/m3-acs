@@ -16,9 +16,9 @@ if node['os'] == 'windows'
   node.rm('kernel', 'modules')
 else
   execute 'remove chef-client cron' do 
-    command 'crontab -l | grep -v chef-client | crontab -' 
+    command 'crontab -l | grep -v cinc-client | crontab -' 
     action :run 
-    only_if 'crontab -l | grep chef-client' 
+    only_if 'crontab -l | grep cinc-client' 
     ignore_failure true 
   end 
 end

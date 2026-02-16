@@ -1,0 +1,40 @@
+---
+driver:
+  name: vagrant
+  network:
+  # - ["public_network"]
+  - ["public_network", {"bridge" :"Intel(R) Wi-Fi 6E AX211 160MHz"}]
+  customize:
+    cpus: 4
+    memory: 8192
+
+provisioner:
+  name: chef_zero
+  require_chef_omnibus: true
+  chef_omnibus_install_options: "-v 18.7.10"
+  chef_omnibus_url: https://omnitruck.cinc.sh/install.sh
+  chef_omnibus_root: /opt/cinc
+  log_level: warn
+  always_update_cookbooks: true
+
+verifier:
+  name: inspec
+
+platforms:
+  - name: generic/rhel8
+
+suites:
+  - name: default
+    data_bags_path: test/integration/data_bags 
+    run_list:
+      - recipe[eporch2::default]
+      - recipe[postgresql::default]
+    verifier:
+      inspec_tests:
+        - test/integration/default
+    attributes:
+      metadata:
+        common:
+          fqdn: 'localhost'
+      eporch:
+        value_of_the_project_id_since_last_chef_client_run: ''

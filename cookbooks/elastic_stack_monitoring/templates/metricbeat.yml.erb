@@ -1,0 +1,69 @@
+###################### Metricbeat Configuration ######################
+
+#==========================  Modules configuration ============================
+metricbeat.config.modules:
+  path: ${path.config}/modules.d/*.yml
+  reload.enabled: false
+
+#==================== Elasticsearch template setting ==========================
+setup.template.settings:
+  index.number_of_shards: 1
+  index.codec: best_compression
+
+#================================ General =====================================
+name: <%= @beat_name %>
+<% if @tags && !@tags.empty? -%>
+tags: <%= @tags.inspect %>
+<% end -%>
+
+# Custom field for index naming
+fields:
+  service_agent_name: "<%= @service_agent_name %>"
+  data_stream.dataset: "<%= @service_agent_name %>"
+fields_under_root: true
+
+#============================== Dashboards =====================================
+setup.dashboards.enabled: false
+
+#============================== Kibana =====================================
+# Kibana endpoint for index pattern setup (optional)
+# setup.kibana:
+#   host: "kibana:5601"
+
+#-------------------------- Logstash output --------------------------------
+output.logstash:
+  hosts: <%= @logstash_hosts.inspect %>
+  
+<% if @configure_ssl %>
+  ssl.enabled: true
+  ssl.certificate_authorities: ["<%= @ca_cert_path %>"]
+  ssl.verification_mode: certificate
+<% end %>
+
+  # Load balancing
+  loadbalance: true
+  worker: 2
+
+  # Authentication
+  username: "<%= @beats_user %>"
+  password: "<%= @beats_password %>"
+
+#================================ Processors ===================================
+processors:
+  - add_host_metadata:
+      when.not.contains.tags: forwarded
+  - add_cloud_metadata: ~
+  - add_docker_metadata: ~
+  - add_kubernetes_metadata: ~
+
+#================================ Logging ======================================
+logging.level: info
+logging.to_files: true
+logging.files:
+  path: /var/log/metricbeat
+  name: metricbeat
+  keepfiles: 7
+  permissions: 0644
+
+#============================== X-Pack Monitoring ==============================
+# monitoring.enabled: false

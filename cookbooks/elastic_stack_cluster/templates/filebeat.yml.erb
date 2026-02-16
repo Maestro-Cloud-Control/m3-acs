@@ -1,0 +1,58 @@
+# Filebeat configuration for Elastic Stack Monitoring
+
+name: <%= @beat_name %>
+
+filebeat.config.modules:
+  path: ${path.config}/modules.d/*.yml
+  reload.enabled: false
+
+# Custom field for index naming
+fields:
+  service_agent_name: "<%= @service_agent_name %>"
+  # data_stream.dataset: "<%= @service_agent_name %>"
+fields_under_root: true
+
+# Processors
+processors:
+  - add_host_metadata:
+      when.not.contains.tags: forwarded
+  - add_cloud_metadata: ~
+  - add_docker_metadata: ~
+  - add_kubernetes_metadata: ~
+  - add_fields:
+      target: host
+      fields:
+        name: "<%= @beat_name %>"
+
+#-------------------------- Elasticsearch output --------------------------------
+output.elasticsearch:
+  hosts: <%= @elasticsearch_hosts.inspect %>
+  
+<% if @configure_ssl %>
+  protocol: "https"
+  ssl.certificate_authorities: ["<%= @ca_cert_path %>"]
+  ssl.verification_mode: certificate
+<% end %>
+
+  # Load balancing
+  loadbalance: true
+  worker: 2
+
+  # Authentication
+  username: "<%= @beats_user %>"
+  password: "<%= @beats_password %>"
+
+# Logging configuration
+logging.level: info
+logging.to_files: true
+logging.files:
+  path: /var/log/filebeat
+  name: filebeat
+  keepfiles: 7
+  permissions: 0644
+
+# Extra input configuration
+filebeat.config.inputs:
+  enabled: true
+  path: /etc/filebeat/inputs.d/*.yml
+  reload.enabled: false

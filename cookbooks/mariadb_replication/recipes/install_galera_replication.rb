@@ -17,7 +17,7 @@ mariadb_server_configuration 'MariaDB Server Configuration' do
   mysqld_bind_address '0.0.0.0'
 end
 
-matching_node = search(:node, 'mariadb_replica_galera_first:true',
+matching_node = search(:node, 'mariadb_galera_first:true',
   filter_result: { 'name' => [ 'name' ],
     'ip' => [ 'ipaddress' ],
     'fqdn' => [ 'fqdn' ],
@@ -25,13 +25,13 @@ matching_node = search(:node, 'mariadb_replica_galera_first:true',
 )
 
 if matching_node.empty?
-  node.normal['mariadb_replica']['galera']['first'] = 'true'
+  node.normal['mariadb']['galera']['first'] = 'true'
   Chef::Log.info('Init node is not set. Setting up...')
 
   mariadb_galera_configuration 'MariaDB Galera Server Configuration' do
     version node['mariadb']['version']
-    cluster_name node['mariadb_replica']['galera']['cluster_name']
-    cluster_search_query "mariadb_replica_galera_cluster_name:#{node['mariadb_replica']['galera']['cluster_name']}"
+    cluster_name node['mariadb']['galera']['cluster_name']
+    cluster_search_query "mariadb_galera_cluster_name:#{node['mariadb']['galera']['cluster_name']}"
     action [:create, :bootstrap]
   end
 
@@ -41,8 +41,14 @@ else
 
   mariadb_galera_configuration 'MariaDB Galera Server Configuration' do
     version node['mariadb']['version']
-    cluster_name node['mariadb_replica']['galera']['cluster_name']
-    cluster_search_query "mariadb_replica_galera_cluster_name:#{node['mariadb_replica']['galera']['cluster_name']}"
+    cluster_name node['mariadb']['galera']['cluster_name']
+    cluster_search_query "mariadb_galera_cluster_name:#{node['mariadb']['galera']['cluster_name']}"
     action [:create, :join]
   end
 end
+
+service 'mariadb' do
+  action :start
+end
+
+include_recipe 'mariadb_replication::ssl'

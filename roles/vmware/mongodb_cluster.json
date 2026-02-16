@@ -1,0 +1,19 @@
+{
+  "name": "mongodb_cluster",
+  "description": "",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+    "mongodb": {
+      "data_device_name": "/dev/sdb",
+      "journal_device_name": "/dev/sdc"
+    }
+  },
+  "override_attributes": {
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[mongodb_cluster]"
+  ],
+  "env_run_lists": {
+  }
+}

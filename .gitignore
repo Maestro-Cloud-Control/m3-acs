@@ -1,0 +1,7 @@
+cookbooks/*/.kitchen
+cookbooks/*/.kitchen/*
+cookbooks/*/Berksfile.lock
+*/Berksfile.lock
+Berksfile.lock
+*.kitchen*
+.kitchen/*

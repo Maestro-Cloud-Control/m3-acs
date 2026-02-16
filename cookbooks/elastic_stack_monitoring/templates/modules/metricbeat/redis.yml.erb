@@ -1,0 +1,29 @@
+# Module: redis
+# Docs: https://www.elastic.co/guide/en/beats/metricbeat/7.17/metricbeat-module-redis.html
+
+- module: redis
+  metricsets:
+   - info
+   - keyspace
+  period: 10s
+
+  # Redis hosts
+  hosts: ["localhost:<%= @port %>"]
+
+  # Network type to be used for redis connection. Default: tcp
+  network: tcp
+
+  # Max number of concurrent connections. Default: 10
+  maxconn: 5
+
+  # Redis AUTH password. Empty by default.
+  password: <%= @password %>
+
+<% if defined?(@ssl_enabled) && @ssl_enabled -%>
+  # SSL configuration
+  ssl.enabled: true
+  ssl.certificate_authorities: ["<%= @ssl_ca %>"]
+  ssl.certificate: "<%= @ssl_certificate %>"
+  ssl.key: "<%= @ssl_key %>"
+  ssl.verification_mode: certificate
+<% end -%>

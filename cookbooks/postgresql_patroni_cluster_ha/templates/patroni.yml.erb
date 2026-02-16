@@ -1,0 +1,160 @@
+scope: <%= @scope %>
+name: <%= @node_name %>
+
+restapi:
+  listen: 0.0.0.0:8008
+  connect_address: <%= @node_dns %>:8008
+<% if @configure_ssl %>
+  certfile: <%= node['patroni']['certs_dir'] %>/server.crt
+  keyfile: <%= node['patroni']['certs_dir'] %>/server.key
+  cafile: <%= node['patroni']['certs_dir'] %>/rootCA.crt
+<% end %>
+
+etcd3:
+<% if @configure_ssl %>
+  protocol: https
+  hosts:
+<% @etcd_hosts.each do |etcd_host| %>
+    - <%= etcd_host %>:2379
+<% end %>
+  cacert: <%= node['patroni']['certs_dir'] %>/rootCA.crt
+  cert: <%= node['patroni']['certs_dir'] %>/server.crt
+  key: <%= node['patroni']['certs_dir'] %>/server.key
+<% else %>
+  protocol: http
+  hosts:
+<% @etcd_hosts.each do |etcd_host| %>
+    - <%= etcd_host %>:2379
+<% end %>
+<% end %>
+<% if @etcd_username && @etcd_password %>
+  username: <%= @etcd_username %>
+  password: <%= @etcd_password %>
+<% end %>
+
+bootstrap:
+  dcs:
+    ttl: <%= node['patroni']['bootstrap']['dcs']['ttl'] %>
+    loop_wait: <%= node['patroni']['bootstrap']['dcs']['loop_wait'] %>
+    retry_timeout: <%= node['patroni']['bootstrap']['dcs']['retry_timeout'] %>
+    maximum_lag_on_failover: <%= node['patroni']['bootstrap']['dcs']['maximum_lag_on_failover'] %>
+    postgresql:
+      use_pg_rewind: <%= node['patroni']['bootstrap']['dcs']['postgresql']['use_pg_rewind'] %>
+      use_slots: <%= node['patroni']['bootstrap']['dcs']['postgresql']['use_slots'] %>
+      parameters:
+        wal_level: replica
+        hot_standby: "on"
+        max_wal_senders: <%= node['postgresql']['max_wal_senders'] %>
+        max_replication_slots: <%= node['postgresql']['max_replication_slots'] %>
+        wal_log_hints: "on"
+<% if @configure_ssl %>
+        ssl: "on"
+        ssl_cert_file: '<%= node['postgresql']['certs_dir'] %>/server.crt'
+        ssl_key_file: '<%= node['postgresql']['certs_dir'] %>/server.key'
+        ssl_ca_file: '<%= node['postgresql']['certs_dir'] %>/rootCA.crt'
+<% end %>
+  
+  initdb:
+    - encoding: UTF8
+    - data-checksums
+    - auth: scram-sha-256
+  
+  pg_hba:
+    - local all all trust
+    - host all all 127.0.0.1/32 trust
+    - host all all ::1/128 trust
+<% if @configure_ssl %>
+    - hostssl replication replicator 0.0.0.0/0 scram-sha-256 clientcert=verify-full
+    - hostssl all all 0.0.0.0/0 scram-sha-256 clientcert=verify-ca
+<% else %>
+    - host replication replicator 0.0.0.0/0 scram-sha-256
+    - host all all 0.0.0.0/0 scram-sha-256
+<% end %>
+
+  post_init: bash -c "psql -c \"CREATE USER <%= @admin_user_name %> WITH SUPERUSER CREATEDB CREATEROLE LOGIN PASSWORD '<%= @admin_user_password %>';\" && psql -c \"CREATE DATABASE <%= @database_name %> OWNER <%= @admin_user_name %>;\""
+
+postgresql:
+  listen: 0.0.0.0:<%= @postgresql_port %>
+  connect_address: <%= @node_dns %>:<%= @postgresql_port %>
+  data_dir: <%= @data_dir %>
+  bin_dir: <%= @bin_dir %>
+  config_dir: <%= @config_dir %>
+  pgpass: /tmp/pgpass0
+<% if node['mount_path'] && node['mount_path'][@wal_dir] && node['mount_path'][@wal_dir]['mounted'] %>
+  basebackup:
+    - waldir: <%= @wal_dir %>
+<% end %>
+  authentication:
+    superuser:
+      username: postgres
+      password: postgres
+<% if @configure_ssl %>
+      sslmode: <%= @superuser_ssl_mode %>
+      sslrootcert: <%= @superuser_ssl_root_cert %>
+      sslcert: <%= @superuser_ssl_cert %>
+      sslkey: <%= @superuser_ssl_key %>
+<% end %>
+    replication:
+      username: replicator
+      password: <%= @replication_password %>
+<% if @configure_ssl %>
+      sslmode: <%= @replication_ssl_mode %>
+      sslrootcert: <%= @replication_ssl_root_cert %>
+      sslcert: <%= @replication_ssl_cert %>
+      sslkey: <%= @replication_ssl_key %>
+<% end %>
+  parameters:
+    password_encryption: 'scram-sha-256'
+    unix_socket_directories: '/var/run/postgresql'
+    listen_addresses: '0.0.0.0'
+    port: <%= @postgresql_port %>
+    max_connections: <%= node['postgresql']['max_connections'] %>
+    shared_buffers: <%= node['postgresql']['shared_buffers'] %>
+    effective_cache_size: <%= node['postgresql']['effective_cache_size'] %>
+    maintenance_work_mem: <%= node['postgresql']['maintenance_work_mem'] %>
+    checkpoint_completion_target: <%= node['postgresql']['checkpoint_completion_target'] %>
+    wal_buffers: <%= node['postgresql']['wal_buffers'] %>
+    default_statistics_target: <%= node['postgresql']['default_statistics_target'] %>
+    random_page_cost: <%= node['postgresql']['random_page_cost'] %>
+    effective_io_concurrency: <%= node['postgresql']['effective_io_concurrency'] %>
+    wal_level: <%= node['postgresql']['wal_level'] %>
+    max_wal_senders: <%= node['postgresql']['max_wal_senders'] %>
+    max_replication_slots: <%= node['postgresql']['max_replication_slots'] %>
+    hot_standby: <%= node['postgresql']['hot_standby'] %>
+    hot_standby_feedback: <%= node['postgresql']['hot_standby_feedback'] %>
+    wal_log_hints: <%= node['postgresql']['wal_log_hints'] %>
+    logging_collector: <%= node['postgresql']['logging_collector'] %>
+    log_directory: <%= node['postgresql']['log_directory'] %>
+    log_filename: <%= node['postgresql']['log_filename'] %>
+    log_file_mode: <%= node['postgresql']['log_file_mode'] %>
+    log_rotation_age: <%= node['postgresql']['log_rotation_age'] %>
+    log_min_duration_statement: <%= node['postgresql']['log_min_duration_statement'] %>
+    log_connections: <%= node['postgresql']['log_connections'] %>
+    log_disconnections: <%= node['postgresql']['log_disconnections'] %>
+<% if @configure_ssl %>
+    ssl: <%= node['postgresql']['ssl'] %>
+    ssl_cert_file: '<%= node['postgresql']['certs_dir'] %>/server.crt'
+    ssl_key_file: '<%= node['postgresql']['certs_dir'] %>/server.key'
+    ssl_ca_file: '<%= node['postgresql']['certs_dir'] %>/rootCA.crt'
+<% end %>
+
+tags:
+  nofailover: <%= node['patroni']['tags']['nofailover'] %>
+  noloadbalance: <%= node['patroni']['tags']['noloadbalance'] %>
+  clonefrom: <%= node['patroni']['tags']['clonerom'] %>
+  nosync: <%= node['patroni']['tags']['nosync'] %>
+
+log:
+  type: json
+  format:
+    - message
+    - module
+    - asctime: '@timestamp'
+    - levelname: level
+  static_fields:
+    app: patroni
+  dir: <%= node['patroni']['log_dir'] %>
+
+
+watchdog:
+  mode: <%= node['patroni']['watchdog']['mode'] %>

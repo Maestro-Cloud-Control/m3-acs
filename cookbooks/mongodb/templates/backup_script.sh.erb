@@ -1,0 +1,41 @@
+#!/bin/bash
+set -e
+
+ACTION = "$1" #restore or backup
+PATH_ARG="$2"
+
+HOST="<%= @host %>"
+PORT="<%= @port %>"
+USER="<%= @username %>"
+PASSWORD="<%= @password %>"
+CA_CERT_PATH="<%= @ca_cert_path %>"
+CLIENT_CERT_PATH="<%= @client_cert_path %>"
+
+case "$ACTION" in
+  backup)
+    mkdir -p "$PATH_ARG"
+    mongodump \
+        --host "$HOST" \
+        --port "$PORT" \
+        --username "$USER" \
+        --password "$PASSWORD" \
+        --authenticationDatabase "admin" \
+        --tls \
+        --tlsCAFile "$CA_CERT_PATH" \
+        --tlsCertificateKeyFile "$CLIENT_CERT_PATH" \
+        --out "$PATH_ARG"
+    ;;
+  restore)
+    mongorestore \
+      --host "$HOST" \
+      --port "$PORT" \
+      --username "$USER" \
+      --password "$PASS" \
+      --authenticationDatabase "admin" \
+      --tls \
+      --tlsCAFile "$CA_CERT_PATH" \
+      --tlsCertificateKeyFile "$CLIENT_CERT_PATH" \
+      --drop \
+      "$PATH_ARG"
+    ;;
+  *)

@@ -1,0 +1,20 @@
+{
+  "name": "bareos_server",
+  "description": "Bareos server role",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+
+  },
+  "override_attributes": {
+    "bareos_server": {
+      "data_volume_device": "/dev/sdb"
+    }
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[bareos_server]"
+  ],
+  "env_run_lists": {
+
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "redis_sentinel",
+  "description": "Redis Sentinel Role",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+  },
+  "override_attributes": {
+    "redis": {
+      "data_volume_device": "/dev/sdb"
+    }
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[eporch2::default]",
+    "recipe[redis_sentinel::default]"
+  ],
+  "env_run_lists": {
+  }
+}

@@ -1,0 +1,5 @@
+default['airbyte']['git_source'] = 'https://github.com/airbytehq/airbyte.git'
+default['airbyte']['bin_path'] = '/paas-storage/airbyte/airbyte.zip'
+default['airbyte']['dir'] = '/opt/airbyte'
+default['airbyte']['run_script'] = 'run-ab-platform.sh'
+default['airbyte']['user'] = 'airbyte'

@@ -1,0 +1,4 @@
+{ 
+  "id": "docker_registry",
+  "login_password": "test"
+}

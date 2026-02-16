@@ -1,9 +1,12 @@
-Hostname=<%= node['zabbix-client']['zabbix_hostname'] %>
-LogFile=<%= node['zabbix-client']['log_dir'] %>/zabbix_agentd.log
-DebugLevel=3
-EnableRemoteCommands=1
-LogRemoteCommands=1
-Include=<%= node['zabbix-client']['include_dir'] %>
-PidFile=<%= node['zabbix-client']['run_dir'] %>/zabbix_agentd.pid
+PidFile=<%= node['zabbix-client']['run_dir'] %>/zabbix_agentd2.pid
+LogFile=<%= node['zabbix-client']['log_dir'] %>/zabbix_agentd2.log
+LogFileSize=100
 Server=<%= node['zabbix-client']['zabbix-server'] %>
-StartAgents=1
+ServerActive=<%= node['zabbix-client']['zabbix-server'] %>
+Hostname=<%= node['zabbix-client']['zabbix_hostname'] %>
+HostMetadataItem=system.uname
+Include=<%= node['zabbix-client']['include_dir'] %>/*.conf
+PluginSocket=/run/zabbix/agent.plugin.sock
+ControlSocket=/run/zabbix/agent.sock
+Include=<%= node['zabbix-client']['include_dir'] %>/plugins.d/*.conf
+

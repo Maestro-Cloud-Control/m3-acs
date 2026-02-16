@@ -1,0 +1,19 @@
+{
+  "name": "wordpress",
+  "description": "The role for systems that are WordPress server",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+
+  },
+  "override_attributes": {
+ 
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[wordpress::default]",
+    "role[proxy]"
+  ],
+  "env_run_lists": {
+
+  }
+}

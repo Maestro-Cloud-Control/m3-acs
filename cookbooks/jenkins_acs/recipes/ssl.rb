@@ -10,7 +10,6 @@ node.override['ssl_certificate']['items'] = [
   {
     'name' => fqdn,
     'common_name' => fqdn,
-    'common_name' => fqdn,
     'source' => 'self-signed',
   },
 ]

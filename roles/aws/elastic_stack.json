@@ -1,0 +1,17 @@
+{
+  "name": "elastic_stack",
+  "description": "",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+  },
+  "override_attributes": {
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[elastic_stack::default]",
+    "role[proxy]"
+  ],
+  "env_run_lists": {
+  }
+}
+  

@@ -15,7 +15,7 @@ sha256 = Digest::SHA256.new
 sha256.update node['metadata']['graylog_server']['login_password']
 
 node.default['graylog_acs']['http']['publish_uri'] = 'http://' + node['fqdn']
-node.default['graylog2']['http']['external_uri'] = "https://#{node['metadata']['common']['ep_fqdn']}/"
+node.default['graylog2']['http']['external_uri'] = "https://#{node['metadata']['common']['fqdn']}/"
 node.default['graylog2']['password_secret'] = node['metadata']['graylog_server']['login_password']
 node.default['graylog2']['root_password_sha2'] = sha256
 

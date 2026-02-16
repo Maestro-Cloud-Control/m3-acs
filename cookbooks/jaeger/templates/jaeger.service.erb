@@ -1,0 +1,22 @@
+[Unit]
+Description=Jaeger Query Service (Web UI)
+Documentation=https://www.jaegertracing.io/docs/
+After=network.target
+
+[Service]
+Type=exec
+User=<%= @user %>
+Group=<%= @group %>
+WorkingDirectory=<%= @data_dir %>
+ExecStart=<%= @install_dir %>/jaeger \
+  --config /etc/jaeger/jaeger.yaml
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=process
+Restart=on-failure
+RestartSec=5s
+LimitNOFILE=65536
+StandardOutput=append:<%= @log_dir %>/jaeger.log
+StandardError=append:<%= @log_dir %>/jaeger.log
+
+[Install]
+WantedBy=multi-user.target

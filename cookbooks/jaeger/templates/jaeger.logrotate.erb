@@ -1,0 +1,12 @@
+<%= @log_dir %>/*.log {
+    daily
+    missingok
+    rotate 30
+    compress
+    delaycompress
+    notifempty
+    create 644 <%= @user %> <%= @group %>
+    postrotate
+        systemctl reload jaeger || true
+    endscript
+}

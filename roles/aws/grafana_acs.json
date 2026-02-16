@@ -1,0 +1,19 @@
+{
+  "name": "grafana_acs",
+  "description": "The role for systems that are Grafana server",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+
+  },
+  "override_attributes": {
+ 
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[grafana_acs::default]",
+    "role[proxy]"
+  ],
+  "env_run_lists": {
+
+  }
+}

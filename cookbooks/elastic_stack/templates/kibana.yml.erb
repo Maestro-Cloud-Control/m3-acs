@@ -1,0 +1,19 @@
+# Managed by Cinc - Do not edit manually
+
+# Kibana server settings
+server.port: 5601
+server.host: "localhost"
+
+# Elasticsearch connection settings
+elasticsearch.hosts: ["https://127.0.0.1:9200"]
+
+# SSL settings for Elasticsearch
+elasticsearch.ssl.certificateAuthorities: ["<%= @ca_cert_path %>"]
+elasticsearch.ssl.verificationMode: certificate
+
+# Elasticsearch authentication
+elasticsearch.username: "kibana_system"
+elasticsearch.password: "<%= @kibana_password %>"
+
+# Uncomment and adjust if Kibana must be accessed remotely
+#server.publicBaseUrl: "https://yourdomain/kibana"

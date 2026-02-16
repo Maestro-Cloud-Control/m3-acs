@@ -1,0 +1,8 @@
+{ 
+  "id": "zabbix_server",
+  "admin_password": "test",
+  "login_username": "test",
+  "login_password": "test",
+  "db_user_password": "test",
+  "db_root_password": "test"
+}

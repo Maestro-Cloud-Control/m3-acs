@@ -1,0 +1,30 @@
+---
+driver:
+  name: vagrant
+  boot_timeout: 1200
+  network:
+    - ["public_network"]
+
+provisioner:
+  name: chef_zero
+  log_level: debug
+  always_update_cookbooks: true
+
+verifier:
+  name: inspec
+
+platforms:
+  - name: ubuntu-22.04
+
+suites:
+  - name: default
+    run_list:
+      - recipe[eporch2::default]
+      - recipe[flink::default]
+    verifier:
+      inspec_tests:
+        - test/integration/default
+    attributes:
+      metadata:
+        common:
+          fqdn: 'localhost'

@@ -1,0 +1,20 @@
+{
+  "name": "gitlab",
+  "description": "The role for installation and configuration of GitLab",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+    "gitlab": {
+      "add_data_volume_device": "/dev/sdb"
+    }
+  },
+  "override_attributes": {
+ 
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[gitlab]"
+  ],
+  "env_run_lists": {
+
+  }
+}

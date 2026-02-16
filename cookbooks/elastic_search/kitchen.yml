@@ -1,0 +1,33 @@
+---
+driver:
+  name: vagrant
+  boot_timeout: 1200
+  network:
+    - ["public_network"]
+
+provisioner:
+  name: chef_zero
+  log_level: debug
+  always_update_cookbooks: true
+
+verifier:
+  name: inspec
+
+platforms:
+  - name: ubuntu-22.04
+
+suites:
+  - name: elastic_search
+    run_list:
+      - recipe[elastic_search::default]
+    verifier:
+      inspec_tests:
+        - test/integration/default
+    attributes:
+      metadata:
+        common:
+          fqdn: 'localhost'
+      metadate:
+        chef_epc:
+          domain_name: 'example.com'
+          

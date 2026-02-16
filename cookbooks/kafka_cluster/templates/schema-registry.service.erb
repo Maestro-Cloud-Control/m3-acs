@@ -1,0 +1,40 @@
+[Unit]
+Description=Confluent Schema Registry
+Documentation=https://docs.confluent.io/
+After=network.target kafka.service
+Wants=kafka.service
+
+[Service]
+Type=simple
+User=<%= @user %>
+Group=<%= @group %>
+
+# Environment variables
+Environment="SCHEMA_REGISTRY_HEAP_OPTS=<%= @heap_opts %>"
+Environment="LOG_DIR=<%= @log_dir %>"
+Environment="SCHEMA_REGISTRY_LOG4J_OPTS=-Dlog4j.configuration=file:<%= @log4j_config %>"
+<% if @enable_jmx %>
+Environment="SCHEMA_REGISTRY_JMX_OPTS=-Dcom.sun.management.jmxremote -Dcom.sun.management.jmxremote.port=<%= @jmx_port %> -Dcom.sun.management.jmxremote.authenticate=false -Dcom.sun.management.jmxremote.ssl=false -Djava.rmi.server.hostname=localhost"
+<% end %>
+
+# Start Schema Registry
+ExecStart=/bin/bash <%= @install_dir %>/bin/schema-registry-start <%= @config_file %>
+
+# Stop Schema Registry gracefully
+ExecStop=/bin/bash <%= @install_dir %>/bin/schema-registry-stop
+
+# Restart configuration
+Restart=on-failure
+RestartSec=10
+
+# Security settings
+NoNewPrivileges=true
+PrivateTmp=true
+
+# Standard output and error logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=schema-registry
+
+[Install]
+WantedBy=multi-user.target

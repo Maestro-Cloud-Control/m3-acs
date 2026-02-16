@@ -1,0 +1,7 @@
+name 'prometheus_acs'
+maintainer 'The Authors'
+maintainer_email 'you@example.com'
+license 'All Rights Reserved'
+description 'Installs/Configures prometheus_acs'
+version '0.3.1'
+chef_version '>= 16.0'

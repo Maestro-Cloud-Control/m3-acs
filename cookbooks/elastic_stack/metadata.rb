@@ -1,0 +1,11 @@
+name 'elastic_stack'
+maintainer ''
+maintainer_email ''
+license 'All Rights Reserved'
+description 'Installs/Configures elastic_search'
+long_description 'Installs/Configures elastic_search'
+version '0.4.3'
+chef_version '>= 13.0'
+
+depends 'eporch2'
+depends 'line'

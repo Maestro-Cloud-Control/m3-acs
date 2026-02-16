@@ -42,30 +42,39 @@ end
 #   action :install
 # end
 
-ruby_block 'read node token from file and set it as normal attribute' do
-  block do
-  #   org_key = ::File.open(new_resource.org_key_path, "rt").read
-  # orch_key = ::File.open(new_resource.orch_key_path, "rt").read
+chefserver = URI.parse(Chef::Config.chef_server_url) 
+node.override['lastrun']['state'] = 'success'
+some_magic = JSON.parse(node['_out'].to_json)
 
-  # http_request 'Call orch' do
-  #   action :post
-  #   url node['eporch2']['api_path'] + node['eporch2']['private_metadata_url']
-  #   message ({
-  #     :name => node['name'],
-  #     :key => Base64.encode64(org_key),
-  #     :apikey => Base64.encode64(orch_key)
-  #   }.map{|k,v| "#{k}=#{v}"}.join('&'))
-  # end
-
-    node.normal['k8s']['node']['token'] = File.read('/var/lib/rancher/rke2/server/node-token')
-    # export KUBECONFIG=/etc/rancher/rke2/rke2.yaml
-    ENV['KUBECONFIG'] = '/etc/rancher/rke2/rke2.yaml'
-  end
-  action :run
-  only_if { ::File.exist?("/var/lib/rancher/rke2/server/node-token") }
-  # not if sended
+k8s_node_token = if File.exist?('/var/lib/rancher/rke2/server/node-token')
+  File.read('/var/lib/rancher/rke2/server/node-token')
 end
 
+# export KUBECONFIG=/etc/rancher/rke2/rke2.yaml
+ENV['KUBECONFIG'] = '/etc/rancher/rke2/rke2.yaml'
+
+http_request 'custom call orch' do
+  action :post
+  url node['metadata']['common']['last_run']
+  # ignore_failure true
+
+  message ({
+    name: node['name'],
+    state: node['lastrun']['state'],
+    chefserver: chefserver.host,
+    node_data: {
+      name: node['name'],
+      meta: {
+        k8s_node_token: k8s_node_token,
+        k8s_master_ipaddress: node['ipaddress']
+      },
+      state: node['lastrun']['state'],
+      chefserver: chefserver.host,
+      node_roles: node['roles'],
+      node_status: some_magic
+    }
+  }.to_json)
+end
 
 # comment -- cant write databag ...
 

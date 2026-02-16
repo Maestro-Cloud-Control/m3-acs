@@ -1,0 +1,22 @@
+Console {
+  Name = "api-client-creator"
+  Password = "<%= @password %>"
+
+  # Command restrictions
+  CommandACL = configure
+  
+  # Allow only specific configure operations
+  ConfigureACL = add client
+  
+  # Deny access to other resources
+  JobACL = 
+  ClientACL = *all*
+  StorageACL = 
+  PoolACL = 
+  FileSetACL = 
+  CatalogACL = 
+  WhereACL = 
+  
+  # Optional: Enable TLS if needed
+  # TLS Enable = yes
+}

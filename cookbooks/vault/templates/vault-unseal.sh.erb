@@ -1,0 +1,57 @@
+#!/bin/bash
+
+# Vault Address (HTTP(S) endpoint)
+export VAULT_ADDR="<%= @vault_addr %>"
+<% if @vault_cacert %>
+export VAULT_CACERT="<%= @vault_cacert %>"
+<% end %>
+export VAULT_SKIP_VERIFY=false
+
+# Wait for Vault to be ready
+echo "Waiting for Vault service to be ready..."
+attempt=0
+max_attempts=60
+until vault status 2>&1 | grep -E "(Sealed|Initialized)" > /dev/null; do
+  attempt=$((attempt + 1))
+  if [ $attempt -ge $max_attempts ]; then
+    echo "ERROR: Vault service failed to start within 5 minutes"
+    echo "Last vault status output:"
+    vault status 2>&1 || echo "vault status command failed"
+    exit 1
+  fi
+  echo "Vault service not ready yet, waiting... (attempt $attempt/$max_attempts)"
+  sleep 5
+done
+echo "Vault service is ready"
+
+# Check if Vault is already unsealed
+echo "Checking Vault seal status..."
+if vault status | grep -q "Sealed.*false"; then
+  echo "Vault is already unsealed"
+  exit 0
+elif vault status | grep -q "Sealed.*true"; then
+  echo "Vault is sealed, proceeding with unseal process..."
+else
+  echo "Unable to determine Vault seal status"
+  vault status
+  exit 1
+fi
+
+<% if @keys_file %>
+# Unseal Vault with keys from file
+if [ -f "<%= @keys_file %>" ]; then
+  grep "^Unseal Key" <%= @keys_file %> | awk -F': ' '{print $2}' | while read key; do
+    vault operator unseal "$key" > /dev/null
+  done
+else
+  echo "Keys file not found: <%= @keys_file %>"
+  exit 1
+fi
+<% else %>
+# Unseal Vault (you'll need to add your unseal keys here)
+# vault operator unseal <key1>
+# vault operator unseal <key2>
+# vault operator unseal <key3>
+<% end %>
+
+echo "Vault unseal process completed"

@@ -1,0 +1,70 @@
+# Module: mongodb
+# Docs: https://www.elastic.co/guide/en/beats/metricbeat/8.19/metricbeat-module-mongodb.html
+
+- module: mongodb
+<% if @metricsets && !@metricsets.empty? -%>
+  metricsets:
+  <% @metricsets.each do |metricset| %>
+    - <%= metricset %>
+  <% end %>
+<% else -%>
+  #metricsets:
+  #  - dbstats
+  #  - status
+  #  - collstats
+  #  - metrics
+  #  - replstatus
+<% end -%>
+  period: <%= @period ? @period : '60s' %>
+
+  # The hosts must be passed as MongoDB URLs in the format:
+  # [mongodb://][user:pass@]host[:port].
+  # The username and password can also be set using the respective configuration
+  # options. The credentials in the URL take precedence over the username and
+  # password configuration options.
+<% if @mongodb_hosts && !@mongodb_hosts.empty? -%>
+  hosts:
+  <% @mongodb_hosts.each do |host| %>
+    - "<%= host %>"
+  <% end %>
+<% else -%>
+  hosts: ["localhost:27017"]
+<% end -%>
+
+<% if @ssl_enabled -%>
+  # SSL configuration
+  ssl.enabled: true
+  
+  # Mode of verification of server certificate ('none' or 'full')
+  ssl.verification_mode: <%= @ssl_verification_mode ? @ssl_verification_mode : 'full' %>
+  
+<% if @ssl_ca -%>
+  # List of root certificates for TLS server verifications
+  ssl.certificate_authorities: ["<%= @ssl_ca %>"]
+<% end -%>
+  
+<% if @ssl_certificate -%>
+  # Certificate for SSL client authentication
+  ssl.certificate: "<%= @ssl_certificate %>"
+<% end -%>
+  
+<% if @ssl_key -%>
+  # Client Certificate Key
+  ssl.key: "<%= @ssl_key %>"
+<% end -%>
+<% else -%>
+  # Optional SSL. By default is off.
+  #ssl.enabled: true
+  
+  # Mode of verification of server certificate ('none' or 'full')
+  #ssl.verification_mode: 'full'
+  
+  # List of root certificates for TLS server verifications
+  #ssl.certificate_authorities: ["/etc/pki/root/ca.pem"]
+  
+  # Certificate for SSL client authentication
+  #ssl.certificate: "/etc/pki/client/cert.pem"
+  
+  # Client Certificate Key
+  #ssl.key: "/etc/pki/client/cert.key"
+<% end -%>

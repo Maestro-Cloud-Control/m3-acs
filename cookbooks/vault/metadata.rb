@@ -1,0 +1,12 @@
+name 'vault'
+maintainer 'The Authors'
+maintainer_email 'you@example.com'
+license 'All Rights Reserved'
+description 'Installs/Configures vault'
+version '1.0.0'
+chef_version '>= 16.0'
+
+depends 'hashicorp-vault', '>= 6.3.16'
+depends 'eporch2'
+depends 'bareos_server'
+depends 'elastic_stack_cluster'

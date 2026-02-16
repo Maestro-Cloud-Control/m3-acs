@@ -1,0 +1,8 @@
+{ 
+  "id": "jenkins",
+  "login_password": "test",
+  "mq_server_fqdn": "example.com",
+  "mq_login_username": "test",
+  "mq_login_password": "test",
+  "mq_prefix": "test"
+}

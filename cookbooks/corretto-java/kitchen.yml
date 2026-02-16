@@ -1,0 +1,33 @@
+---
+driver:
+  name: vagrant
+  boot_timeout: 3600
+  network:
+  - ["public_network"]
+
+provisioner:
+  name: chef_zero
+  log_level: debug
+  always_update_cookbooks: true
+
+verifier:
+  name: inspec
+
+platforms:
+  - name: ubuntu-22.04
+  - name: centos-8
+
+suites:
+  - name: default
+    data_bags_path: test/integration/data_bags 
+    run_list:
+      - recipe[eporch2::default]
+      - recipe[corretto-java::default]
+    verifier:
+      inspec_tests:
+        - test/integration/default
+    attributes:
+      metadata:
+        common:
+          fqdn: 'localhost'
+          

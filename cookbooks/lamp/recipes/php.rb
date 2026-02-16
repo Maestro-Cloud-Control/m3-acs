@@ -6,24 +6,18 @@
 
 include_recipe 'php'
 
-execute 'disable php7.4 apache mod' do
-  command '/usr/sbin/a2dismod php7.4'
-  action :run
+service 'apache2' do
+  action :nothing
 end
 
-%w(
+packages = %w(
   php-pear
   libapache2-mod-php
   php-mysql
-).each do |pkg|
-  package pkg do
-    action   :install
-    timeout  1500
-    notifies :restart, "service[apache2]"
-  end
+)
+
+package packages do
+  action   :install
+  timeout  1500
+  notifies :restart, "service[apache2]"
 end
-
-
-
-
-

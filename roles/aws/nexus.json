@@ -1,0 +1,13 @@
+{
+  "name": "nexus",
+  "description": "Installs and configures Nexus",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[nexus_acs]",
+    "role[proxy]"
+  ]
+}

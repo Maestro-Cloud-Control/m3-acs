@@ -1,0 +1,59 @@
+instances:
+  # Transport certificate (internal node communication only)
+  - name: elastic-transport
+    dns:
+<% @cluster_nodes.each do |node| -%>
+      - es<%= node['node_number'] %>.<%= @domain %>
+      - <%= node['fqdn'] %>
+<% end -%>
+    ip:
+<% @cluster_nodes.each do |node| -%>
+      - <%= node['ipaddress'] %>
+<% end -%>
+
+  # HTTP certificate (client connections - includes public addresses)
+  - name: elastic-http
+    dns:
+<% @cluster_nodes.each do |node| -%>
+      - es<%= node['node_number'] %>.<%= @domain %>
+      - <%= node['fqdn'] %>
+<% end -%>
+<% if @public_hostnames -%>
+<% @public_hostnames.each do |hostname| -%>
+      - <%= hostname %>
+<% end -%>
+<% end -%>
+<% if @kibana_node -%>
+      - kibana.<%= @domain %>
+      - <%= @kibana_node['fqdn'] %>
+<% if @kibana_public_hostname -%>
+      - <%= @kibana_public_hostname %>
+<% end -%>
+<% end -%>
+    ip:
+<% @cluster_nodes.each do |node| -%>
+      - <%= node['ipaddress'] %>
+<% end -%>
+<% if @public_ips -%>
+<% @public_ips.each do |ip| -%>
+      - <%= ip %>
+<% end -%>
+<% end -%>
+<% if @kibana_node -%>
+      - <%= @kibana_node['ipaddress'] %>
+<% if @kibana_public_ip -%>
+      - <%= @kibana_public_ip %>
+<% end -%>
+<% end -%>
+
+  # Beats-Logstash certificate (for Beats->Logstash SSL)
+  - name: beats-logstash
+    dns:
+<% @cluster_nodes.each do |node| -%>
+      - es<%= node['node_number'] %>.<%= @domain %>
+      - <%= node['fqdn'] %>
+<% end -%>
+    ip:
+<% @cluster_nodes.each do |node| -%>
+      - <%= node['ipaddress'] %>
+<% end -%>

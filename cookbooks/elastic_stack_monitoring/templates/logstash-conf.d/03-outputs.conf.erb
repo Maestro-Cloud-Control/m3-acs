@@ -1,0 +1,63 @@
+output {
+  if [agent][type] == "filebeat" {
+    elasticsearch {
+      hosts => <%= @elasticsearch_hosts.inspect %>
+      user => "<%= @logstash_user %>"
+      password => "<%= @logstash_password %>"
+<% if @configure_ssl %>
+      cacert => "<%= @ca_cert_path %>"
+      ssl => true
+      ssl_certificate_verification => true
+<% end %>
+      data_stream => true
+      data_stream_type => "logs"
+      data_stream_dataset => "%{[fields][service_agent_name]}"
+      data_stream_namespace => "default"
+    }
+  } else if [agent][type] == "metricbeat" {
+    elasticsearch {
+      hosts => <%= @elasticsearch_hosts.inspect %>
+      user => "<%= @logstash_user %>"
+      password => "<%= @logstash_password %>"
+<% if @configure_ssl %>
+      cacert => "<%= @ca_cert_path %>"
+      ssl => true
+      ssl_certificate_verification => true
+<% end %>
+      data_stream => true
+      data_stream_type => "metrics"
+      data_stream_dataset => "%{[fields][service_agent_name]}"
+      data_stream_namespace => "default"
+    }
+  } else if [agent][type] == "auditbeat" {
+    elasticsearch {
+      hosts => <%= @elasticsearch_hosts.inspect %>
+      user => "<%= @logstash_user %>"
+      password => "<%= @logstash_password %>"
+<% if @configure_ssl %>
+      cacert => "<%= @ca_cert_path %>"
+      ssl => true
+      ssl_certificate_verification => true
+<% end %>
+      data_stream => true
+      data_stream_type => "logs"
+      data_stream_dataset => "%{[fields][service_agent_name]}"
+      data_stream_namespace => "audit"
+    }
+  } else {
+    elasticsearch {
+      hosts => <%= @elasticsearch_hosts.inspect %>
+      user => "<%= @logstash_user %>"
+      password => "<%= @logstash_password %>"
+<% if @configure_ssl %>
+      cacert => "<%= @ca_cert_path %>"
+      ssl => true
+      ssl_certificate_verification => true
+<% end %>
+      data_stream => true
+      data_stream_type => "logs"
+      data_stream_dataset => "unsorted"
+      data_stream_namespace => "default"
+    }
+  }
+}

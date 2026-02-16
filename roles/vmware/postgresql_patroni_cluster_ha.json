@@ -1,0 +1,21 @@
+{
+    "name": "postgresql_patroni_cluster_ha",
+    "description": "",
+    "json_class": "Chef::Role",
+    "default_attributes": {
+    },
+    "override_attributes": {
+        "postgresql": {
+            "data_device": "/dev/sdb",
+            "wal_device": "/dev/sdc"
+        }
+    },
+    "chef_type": "role",
+    "run_list": [
+        "recipe[postgresql_patroni_cluster_ha]"
+    ],
+    "env_run_lists": {
+    }
+}
+  
+  

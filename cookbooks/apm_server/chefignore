@@ -1,0 +1,74 @@
+# Put files/directories that should be ignored in this file when uploading
+# to a Chef Infra Server or Supermarket.
+# Lines that start with '# ' are comments.
+
+# OS generated files #
+######################
+.DS_Store
+ehthumbs.db
+Icon?
+nohup.out
+Thumbs.db
+.envrc
+
+# EDITORS #
+###########
+.#*
+.project
+.settings
+*_flymake
+*_flymake.*
+*.bak
+*.sw[a-z]
+*.tmproj
+*~
+\#*
+REVISION
+TAGS*
+tmtags
+.vscode
+.editorconfig
+
+# SCCS #
+########
+.bzr
+.bzrignore
+.hg
+.hgignore
+.svn
+*/.bzr/*
+*/.hg/*
+*/.svn/*
+
+# VCS #
+#######
+.git
+.gitattributes
+.gitconfig
+.github
+.gitignore
+.gitkeep
+.gitmodules
+
+# Travis #
+##########
+.travis.yml
+
+# Cookbooks #
+#############
+CHANGELOG*
+CONTRIBUTING*
+TESTING*
+MAINTAINERS.md
+
+# Strainer #
+############
+Colanderfile
+Strainerfile
+.colander
+.strainer
+
+# Vagrant #
+###########
+.vagrant
+Vagrantfile

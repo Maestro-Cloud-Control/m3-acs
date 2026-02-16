@@ -4,5 +4,7 @@ maintainer_email ''
 license 'All Rights Reserved'
 description 'Installs/Configures camunda'
 long_description 'Installs/Configures camunda'
-version '0.1.0'
+version '0.1.1'
 chef_version '>= 13.0'
+
+depends 'eporch2'

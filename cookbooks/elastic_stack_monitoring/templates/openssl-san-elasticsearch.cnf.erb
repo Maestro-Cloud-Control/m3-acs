@@ -1,0 +1,30 @@
+[ req ]
+distinguished_name = req_distinguished_name
+req_extensions = v3_req
+prompt = no
+
+[ req_distinguished_name ]
+CN = elastic-stack.<%= @domain %>
+
+[ v3_req ]
+subjectAltName = @alt_names
+
+[alt_names]
+DNS.1 = elastic-stack.<%= @domain %>
+DNS.2 = es1.<%= @domain %>
+DNS.3 = es2.<%= @domain %>
+DNS.4 = es3.<%= @domain %>
+DNS.5 = kibana.<%= @domain %>
+<% if @public_hostnames -%>
+<% @public_hostnames.each_with_index do |hostname, index| -%>
+DNS.<%= index + 6 %> = <%= hostname %>
+<% end -%>
+<% end -%>
+<% @ip_addresses.each_with_index do |ip, index| -%>
+IP.<%= index + 1 %> = <%= ip %>
+<% end -%>
+<% if @public_ip_addresses -%>
+<% @public_ip_addresses.each_with_index do |ip, index| -%>
+IP.<%= @ip_addresses.length + index + 1 %> = <%= ip %>
+<% end -%>
+<% end -%>

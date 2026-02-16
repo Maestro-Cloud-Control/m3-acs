@@ -1,0 +1,15 @@
+ui = true
+
+storage "file" {
+  path = "<%= @work_dir %>"
+}
+
+listener "tcp" {
+  address = "<%= @bind_address %>:<%= @port %>"
+  tls_disable = <%= @tls_mode %>
+  tls_cert_file = "<%= @tls_cert_file %>"
+  tls_key_file = "<%= @tls_key_file %>"
+  tls_require_and_verify_client_cert = <%= @require_client_cert %>
+}
+log_file = "<%= @log_file %>"
+ 

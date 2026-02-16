@@ -1,0 +1,14 @@
+# Module: kafka
+# Docs: https://www.elastic.co/guide/en/beats/filebeat/7.17/filebeat-module-kafka.html
+
+- module: kafka
+  log:
+    enabled: true
+    var.paths:
+<% @log_paths.each do |path| -%>
+      - <%= path %>
+<% end -%>
+<% if @kafka_home -%>
+    var.kafka_home: "<%= @kafka_home %>"
+<% end -%>
+    

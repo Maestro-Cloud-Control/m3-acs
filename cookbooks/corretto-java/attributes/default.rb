@@ -37,7 +37,47 @@ default['corretto-java']['11']['package_name'] = value_for_platform_family(
   'debian' => 'java-11-amazon-corretto-jdk_11.0.4.11-1_amd64.deb',
   'windows' => 'amazon-corretto-11.0.6.10.1-1-windows-x64.msi'
 )
+default['corretto-java']['17']['download_url'] = value_for_platform_family(
+  'amazon' => 'https://corretto.aws/downloads/resources/17.0.11.9.1/java-17-amazon-corretto-devel-17.0.11.9-1.x86_64.rpm',
+  'rhel' => 'https://corretto.aws/downloads/resources/17.0.11.9.1/java-17-amazon-corretto-devel-17.0.11.9-1.x86_64.rpm',
+  'debian' => 'https://corretto.aws/downloads/resources/17.0.11.9.1/java-17-amazon-corretto-jdk_17.0.11.9-1_amd64.deb',
+  'windows' => 'https://corretto.aws/downloads/resources/17.0.11.9.1/amazon-corretto-17.0.11.9.1-windows-x64.msi'
+)
+default['corretto-java']['17']['package_checksum'] = value_for_platform_family(
+  'amazon' => '5da4aa4fbc057c813efd7e6035416e9f95e6c96ed6d788b47eadd06bbcecd9fd',
+  'rhel' => '5da4aa4fbc057c813efd7e6035416e9f95e6c96ed6d788b47eadd06bbcecd9fd',
+  'debian' => '7a1008984869fd7bf010a01e77fae3a6c2d854e8254cc1467ba6d17f573039c6',
+  'windows' => '991a3a76d32d922af081ffd04af952b09b98ddc8d1e4d1efa9d0b43276fc7182'
+)
+default['corretto-java']['17']['package_name'] = value_for_platform_family(
+  'amazon' => 'java-17-amazon-corretto-devel-17.0.11.9-1.x86_64.rpm',
+  'rhel' => 'java-17-amazon-corretto-devel-17.0.11.9-1.x86_64.rpm',
+  'debian' => 'java-17-amazon-corretto-jdk_17.0.11.9-1_amd64.deb',
+  'windows' => 'amazon-corretto-17.0.11.9.1-windows-x64.msi'
+)
+default['corretto-java']['21']['download_url'] = value_for_platform_family(
+  'amazon' => 'https://corretto.aws/downloads/latest/amazon-corretto-21-x64-al2023-jdk.rpm',
+  'rhel' => 'https://corretto.aws/downloads/latest/amazon-corretto-21-x64-linux-jdk.rpm',
+  'debian' => 'https://corretto.aws/downloads/latest/amazon-corretto-21-x64-linux-jdk.deb',
+  'windows' => 'https://corretto.aws/downloads/latest/amazon-corretto-21-x64-windows-jdk.msi'
+)
+default['corretto-java']['21']['package_checksum'] = value_for_platform_family(
+  'amazon' => '08ac38292482b43e440b9af1c54cec3fd758b6e10713ea49159079c78df36254',
+  'rhel' => '08ac38292482b43e440b9af1c54cec3fd758b6e10713ea49159079c78df36254',
+  'debian' => '9bdee3072a9b1cc60efbfc6a1f1a27cb1fd15cbc644e18d0f189777d698ba9d4',
+  'windows' => '410a68691b9fdf62f8d2eb679807865b916a164df96ee87e7bdea6111da28478'
+)
+default['corretto-java']['21']['package_name'] = value_for_platform_family(
+  'amazon' => 'java-21-amazon-corretto-devel-21.0.2.14-1.x86_64.rpm',
+  'rhel' => 'java-21-amazon-corretto-devel-21.0.2.14-1.x86_64.rpm',
+  'debian' => 'java-21-amazon-corretto-jdk_21.0.2.14-1_amd64.deb',
+  'windows' => 'amazon-corretto-21.0.2.13.1-windows-x64.msi'
+)
 default['corretto-java']['tmp_folder'] = value_for_platform_family(
   %w(rhel debian amazon) => '/tmp',
   'windows' => 'C:\Windows\Temp'
 )
+
+default['bin_path'] = '/paas-storage/corretto-java/'
+
+

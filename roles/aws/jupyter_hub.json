@@ -1,0 +1,17 @@
+{
+  "name": "jupyter_hub",
+  "description": "A role to configure jupyter_hub node",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+
+  },
+  "override_attributes": {
+
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[jupyter_hub::default]",
+    "role[proxy]"
+  ],
+  "env_run_lists": {}
+}

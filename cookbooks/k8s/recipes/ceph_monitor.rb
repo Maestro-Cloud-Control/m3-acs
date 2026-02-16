@@ -15,10 +15,10 @@ template '/etc/ceph/ceph.conf' do
   mode        '0755'
   action      :create
   variables(
-    ceph_network_cidr: node['metadata']['ceph']['network_cidr']
-    ceph_fsid:         node['metadata']['ceph']['fsid']
-    ip:                node['ipaddress']
-    hostname:          node['hostname']
+    ceph_network_cidr: node['metadata']['ceph']['network_cidr'],
+    ceph_fsid:         node['metadata']['ceph']['fsid'],
+    ip:                node['ipaddress'],
+    hostname:          node['hostname'],
   )
 end
 
