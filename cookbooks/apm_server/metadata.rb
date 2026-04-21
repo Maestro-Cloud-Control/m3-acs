@@ -1,7 +1,7 @@
 name 'apm_server'
 maintainer ''
 maintainer_email ''
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures APM Server'
 long_description 'Installs/Configures APM Server'
 version '0.1.0'

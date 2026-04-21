@@ -32,83 +32,45 @@ directory node['patroni']['config_dir'] do
   action :create
 end
 
+# Create patroni log directory
+directory '/var/log/patroni' do
+  owner node['patroni']['user']
+  group node['patroni']['group']
+  mode '0755'
+  recursive true
+  action :create
+end
+
 # Get cluster configuration from metadata
 unique_id = node['metadata']['postgresql_patroni_cluster']['unique_id']
 node_id = node['metadata']['postgresql_patroni_cluster']['node_id']
+hostname = node['metadata']['postgresql_patroni_cluster']['hostname']
 domain = node['metadata']['postgresql_patroni_cluster']['domain']
 configure_ssl = node['metadata']['postgresql_patroni_cluster']['configure_ssl'] == 'true'
-postgresql_port = node['metadata']['postgresql_patroni_cluster']['postgresql_port'] || '5432'
-replication_password = node['metadata']['postgresql_patroni_cluster']['replication_password']
+use_pki_cert = node['metadata']['postgresql_patroni_cluster']['use_pki_cert'] == 'true'
+vault_service_name = node['metadata']['postgresql_patroni_cluster']['vault_service_name']
 admin_user_name = node['metadata']['postgresql_patroni_cluster']['admin_user_name'] || 'admin'
 admin_user_password = node['metadata']['postgresql_patroni_cluster']['admin_user_password']
 database_name = node['metadata']['postgresql_patroni_cluster']['database_name'] || 'app_db'
+etcd_user_password = node['metadata']['postgresql_patroni_cluster']['etcd_user_password']
+replication_password = node['metadata']['postgresql_patroni_cluster']['replication_password']
 
-# Get cluster info from stored attributes (already collected in install_postgresql)
-cluster_info = node['postgresql_patroni_cluster']['cluster_info']
-etcd_host = cluster_info['etcd']['dns_name']
-node_dns = nil
+# Populate etcd data from cluster_data resource
+ruby_block 'populate_etcd_cluster_data' do
+  block do
+    cluster_nodes = node.run_state['ppc_cluster_nodes']
 
-# Find current node's DNS name
-cluster_info['psql_nodes'].each do |psql_node|
-  if psql_node['node_id'] == node_id
-    node_dns = psql_node['dns_name']
-    break
+    # Build etcd members list from nodes where hostname contains 'etcd'
+    etcd_members = cluster_nodes.select { |n| n['hostname'] =~ /etcd/i }.map do |n|
+      node_hostname = n['hostname']
+      node_domain = n['domain']
+      "#{node_hostname}.#{domain}:2379"
+    end
+
+    node.run_state['etcd_members'] = etcd_members
+    Chef::Log.info("ETCD cluster members: #{etcd_members}")
   end
-end
-
-# Setup SSL certificates if enabled (certificates should already be in node['shared'] from setup_postgresql)
-if configure_ssl
-  directory node['patroni']['certs_dir'] do
-    owner node['patroni']['user']
-    group node['patroni']['group']
-    mode '0755'
-    recursive true
-    action :create
-  end
-
-  # Use certificates already retrieved in setup_postgresql recipe
-  # Copy from PostgreSQL certs directory or use shared attributes
-  file "#{node['patroni']['certs_dir']}/rootCA.crt" do
-    content lazy { node['shared']['root_ca_crt'] }
-    owner node['patroni']['user']
-    group node['patroni']['group']
-    mode '0644'
-    action :create
-  end
-
-  file "#{node['patroni']['certs_dir']}/server.key" do
-    content lazy { node['shared']["#{node_id}_server_key"] }
-    owner node['patroni']['user']
-    group node['patroni']['group']
-    mode '0600'
-    action :create
-  end
-
-  file "#{node['patroni']['certs_dir']}/server.crt" do
-    content lazy { node['shared']["#{node_id}_server_crt"] }
-    owner node['patroni']['user']
-    group node['patroni']['group']
-    mode '0644'
-    action :create
-  end
-
-  file "#{node['patroni']['certs_dir']}/client.key" do
-    content lazy { node['shared']['client_key'] }
-    owner node['patroni']['user']
-    group node['patroni']['group']
-    mode '0600'
-    action :create
-  end
-
-  file "#{node['patroni']['certs_dir']}/client.crt" do
-    content lazy { node['shared']['client_crt'] }
-    owner node['patroni']['user']
-    group node['patroni']['group']
-    mode '0644'
-    action :create
-  end
-  
-  Chef::Log.info("SSL certificates will be configured for Patroni on node #{node_id}")
+  action :run
 end
 
 # Generate Patroni configuration
@@ -118,19 +80,26 @@ template node['patroni']['config_file'] do
   group node['patroni']['group']
   mode '0600'
   variables(
+    configure_ssl: configure_ssl,
     scope: node['patroni']['scope'],
     node_name: node_id,
-    node_dns: node_dns,
-    etcd_host: etcd_host,
-    configure_ssl: configure_ssl,
-    postgresql_port: postgresql_port,
+    node_dns: "#{hostname}.#{domain}",
+    certs_dir: node['patroni']['certs_dir'],
+    etcd_hosts: lazy { node.run_state['etcd_members'] },
+    etcd_username: node['etcd']['auth']['patroni_user'],
+    etcd_password: etcd_user_password,
+    postgresql_port: 5432,
     replication_password: replication_password,
     admin_user_name: admin_user_name,
     admin_user_password: admin_user_password,
-    replication_ssl_mode: configure_ssl ? 'verify-ca' : 'prefer',
-    replication_ssl_root_cert: "#{node['patroni']['certs_dir']}/rootCA.crt",
-    replication_ssl_cert: "#{node['patroni']['certs_dir']}/client.crt",
-    replication_ssl_key: "#{node['patroni']['certs_dir']}/client.key",
+    superuser_ssl_mode: configure_ssl ? 'verify-full' : 'prefer',
+    superuser_ssl_root_cert: "#{node['postgresql']['certs_dir']}/ca.crt",
+    superuser_ssl_cert: "#{node['postgresql']['certs_dir']}/postgres.crt",
+    superuser_ssl_key: "#{node['postgresql']['certs_dir']}/postgres.key",
+    replication_ssl_mode: configure_ssl ? 'verify-full' : 'prefer',
+    replication_ssl_root_cert: "#{node['postgresql']['certs_dir']}/ca.crt",
+    replication_ssl_cert: "#{node['postgresql']['certs_dir']}/replicator.crt",
+    replication_ssl_key: "#{node['postgresql']['certs_dir']}/replicator.key",
     database_name: database_name,
     data_dir: node['postgresql']['data_dir'],
     bin_dir: node['postgresql']['bin_dir'],
@@ -162,9 +131,9 @@ end
 
 # Sleep for secondary nodes to allow primary to initialize first
 if %w(psql2 psql3).include?(node_id)
-  Chef::Log.info("Secondary node #{node_id} sleeping 20 seconds to allow primary initialization")
+  Chef::Log.info("Secondary node #{node_id} sleeping 10 seconds to allow primary initialization")
   chef_sleep 'wait for primary initialization' do
-    seconds 20
+    seconds 10
   end
 end
 

@@ -22,11 +22,11 @@ when 'debian', 'ubuntu'
   default['postgresql']['pid_path'] = "/run/postgresql/#{node['postgresql']['version']}-main.pid"
 when 'rhel', 'fedora'
   default['postgresql']['pgsql_dir'] = '/var/lib/pgsql'
-  default['postgresql']['data_dir'] = '/var/lib/pgsql/data'
-  default['postgresql']['conf_dir'] = 'var/lib/pgsql/data'
-  default['postgresql']['service_name'] = 'postgresql'
-  default['postgresql']['bin_dir'] = '/usr/bin'
-  default['postgresql']['pid_path'] = '/var/lib/pgsql/data/postmaster.pid'
+  default['postgresql']['data_dir'] = "/var/lib/pgsql/#{node['postgresql']['version']}/data"
+  default['postgresql']['conf_dir'] = "/var/lib/pgsql/#{node['postgresql']['version']}/data"
+  default['postgresql']['service_name'] = "postgresql-#{node['postgresql']['version']}"
+  default['postgresql']['bin_dir'] = "/usr/pgsql-#{node['postgresql']['version']}/bin"
+  default['postgresql']['pid_path'] = "/var/lib/pgsql/#{node['postgresql']['version']}/data/postmaster.pid"
   case node['platform_version'].split('.').first
   when "8"
     default['postgresql']['libicu_url'] = 'https://rpmfind.net/linux/almalinux/8/BaseOS/x86_64/os/Packages/libicu-60.3-2.el8_1.x86_64.rpm'

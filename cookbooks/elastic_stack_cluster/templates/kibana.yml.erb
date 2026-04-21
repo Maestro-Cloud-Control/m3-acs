@@ -2,7 +2,7 @@
 
 # Kibana server settings
 server.port: <%= @port %>
-server.host: "0.0.0.0"
+server.host: <%= @server_host %>
 
 # Elasticsearch connection settings
 <% if @elasticsearch_hosts && @elasticsearch_hosts.any? -%>

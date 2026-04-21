@@ -4,6 +4,24 @@
 #
 # Copyright:: 2025, The Authors, All Rights Reserved.
 
+version = node['metadata']['postgresql_patroni_cluster']['postgresql_version'] || '14'
+node.override['postgresql']['version'] = version
+
+case node['platform_family']
+when 'debian', 'ubuntu'
+  node.override['postgresql']['pgsql_dir'] = '/var/lib/postgresql'
+  node.override['postgresql']['data_dir'] = "/var/lib/postgresql/#{version}/main"
+  node.override['postgresql']['conf_dir'] = "/var/lib/postgresql/#{version}/main"
+  node.override['postgresql']['service_name'] = "postgresql@#{version}-main"
+  node.override['postgresql']['bin_dir'] = "/usr/lib/postgresql/#{version}/bin"
+when 'rhel', 'fedora'
+  node.override['postgresql']['pgsql_dir'] = '/var/lib/pgsql'
+  node.override['postgresql']['data_dir'] = "/var/lib/pgsql/#{version}/data"
+  node.override['postgresql']['conf_dir'] = "/var/lib/pgsql/#{version}/data"
+  node.override['postgresql']['service_name'] = "postgresql-#{version}"
+  node.override['postgresql']['bin_dir'] = "/usr/pgsql-#{version}/bin"
+end
+
 # Create postgres group
 group node['postgresql']['group'] do
   system true
@@ -30,7 +48,7 @@ end
 
 if node['metadata']['postgresql_patroni_cluster']['add_data_volume'] == 'true'
   mount_path node['postgresql']['pgsql_dir'] do
-    device '/dev/nvme1n1'
+    device node['postgresql']['data_device']
     fstype 'ext4'
     mount_options 'defaults'
     owner node['postgresql']['user']
@@ -39,7 +57,7 @@ if node['metadata']['postgresql_patroni_cluster']['add_data_volume'] == 'true'
   end
 
   mount_path node['postgresql']['wal_dir'] do
-    device '/dev/nvme2n1'
+    device node['postgresql']['wal_device']
     fstype 'ext4'
     mount_options 'defaults'
     owner node['postgresql']['user']
@@ -51,11 +69,11 @@ end
 
 case node['platform_family']
   when 'rhel', 'fedora'
-    # Add PostgreSQL 14 repository
-  yum_repository 'PostgreSQL 14' do
-    repositoryid 'pgdg14'
-    description 'PostgreSQL 14 Repository'
-    baseurl 'https://download.postgresql.org/pub/repos/yum/14/redhat/rhel-$releasever-$basearch'
+    # Add PostgreSQL repository for selected version
+  yum_repository "PostgreSQL #{version}" do
+    repositoryid "pgdg#{version}"
+    description "PostgreSQL #{version} Repository"
+    baseurl "https://download.postgresql.org/pub/repos/yum/#{version}/redhat/rhel-$releasever-$basearch"
     gpgcheck true
     gpgkey 'https://download.postgresql.org/pub/repos/yum/keys/PGDG-RPM-GPG-KEY-RHEL'
     enabled true
@@ -80,8 +98,8 @@ case node['platform_family']
     action :install
   end
 
-  # Install PostgreSQL server and client
-  package ['postgresql-server', 'postgresql'] do
+  # Install PostgreSQL server and client (versioned packages)
+  package ["postgresql#{version}-server", "postgresql#{version}", "postgresql#{version}-contrib"] do
     action :install
   end
 
@@ -108,125 +126,271 @@ when 'debian', 'ubuntu'
     action :create
   end
 
-  package %w(postgresql-14 postgresql-client-14) do
+  apt_repository 'postgresql' do
+    uri 'http://apt.postgresql.org/pub/repos/apt/'
+    components ["main"]
+    distribution "#{node['lsb']['codename']}-pgdg"
+    key 'https://www.postgresql.org/media/keys/ACCC4CF8.asc'
+    action :add
+  end
+
+  package ["postgresql-#{version}", "postgresql-client-#{version}"] do
     action :install
   end
 end
 
 # Get cluster configuration from metadata
 unique_id = node['metadata']['postgresql_patroni_cluster']['unique_id']
+node_id = node['metadata']['postgresql_patroni_cluster']['node_id']
+hostname = node['metadata']['postgresql_patroni_cluster']['hostname']
 domain = node['metadata']['postgresql_patroni_cluster']['domain']
 configure_ssl = node['metadata']['postgresql_patroni_cluster']['configure_ssl'] == 'true'
-node_id = node['metadata']['postgresql_patroni_cluster']['node_id']
+use_pki_cert = node['metadata']['postgresql_patroni_cluster']['use_pki_cert'] == 'true'
+vault_service_name = node['metadata']['postgresql_patroni_cluster']['vault_service_name']
+admin_user_name = node['metadata']['postgresql_patroni_cluster']['admin_user_name'] || 'admin'
 
-# Wait for all cluster nodes and get etcd IP
-cluster_info = wait_for_patroni_cluster_nodes(unique_id, domain)
-store_patroni_cluster_info(cluster_info)
-etcd_ip = cluster_info['etcd']['ipaddress']
+# Populate haproxy data from cluster_data resource
+ruby_block 'populate_haproxy_cluster_data' do
+  block do
+    cluster_nodes = node.run_state['ppc_cluster_nodes']
 
-# Add /etc/hosts entries for all cluster nodes (DNS names)
-execute 'Add patroni cluster hosts' do
-  command lazy {
-    hosts_entries = build_patroni_hosts_entries(cluster_info)
-    "echo '# PostgreSQL Patroni Cluster nodes' >> /etc/hosts && echo '#{hosts_entries}' >> /etc/hosts"
-  }
-  not_if { ::File.read('/etc/hosts').include?('PostgreSQL Patroni Cluster nodes') }
+    # Build haproxy members list from nodes where hostname contains 'postgresql'
+    haproxy_nodes = cluster_nodes.select { |n| n['hostname'] =~ /postgresql/i }.map do |n|
+      node_hostname = n['hostname']
+      node_domain = n['domain'] || domain
+      "#{node_hostname}.#{node_domain}"
+    end
+
+    node.run_state['haproxy_nodes'] = haproxy_nodes
+  end
   action :run
 end
 
-# Setup SSL certificates for PostgreSQL if enabled
 if configure_ssl
-  directory node['postgresql']['certs_dir'] do
-    owner node['postgresql']['user']
-    group node['postgresql']['group']
-    mode '0755'
+  if use_pki_cert
+    # Use Vault PKI for certificates
+    ruby_block 'Retrieve Vault PKI credentials for PPC' do
+      block do
+        extend Eporch2::Helpers
+        vault_details = find_vault_pki_service(vault_service_name)
+        node.run_state['vault_pki_token'] = vault_details[:token]
+        node.run_state['vault_pki_url'] = vault_details[:url]
+        Chef::Log.info("Using Vault PKI server at #{vault_details[:url]}")
+      end
+      action :run
+    end
+
+    # Retrieve PostgreSQL mTLS certificate from Vault PKI
+    vault_certificates "postgresql-server#{node_id}.#{domain}" do
+      certificate_type 'mtls'
+      # fqdn "#{hostname}.#{domain}"
+      disable_common_name true
+      alt_names lazy { ["#{hostname}.#{domain}", "patroni", "replicator", "postgres", "localhost", "metricbeat"] + node.run_state['haproxy_nodes'] }
+      pki_server_uri lazy { node.run_state['vault_pki_url'] }
+      access_token lazy { node.run_state['vault_pki_token'] }
+      output_dir node['postgresql']['certs_dir']
+      cert_filename 'server.crt'
+      key_filename 'server.key'
+      ca_filename 'ca.crt'
+      owner node['postgresql']['user']
+      group node['postgresql']['group']
+      mode '0600'
+      action :create
+    end
+
+    # Retrieve PostgreSQL mTLS certificate from Vault PKI
+    vault_certificates "postgresql-replication-#{node_id}.#{domain}" do
+      certificate_type 'mtls'
+      fqdn "replicator"
+      alt_names ["replicator"]
+      pki_server_uri lazy { node.run_state['vault_pki_url'] }
+      access_token lazy { node.run_state['vault_pki_token'] }
+      output_dir node['postgresql']['certs_dir']
+      cert_filename 'replicator.crt'
+      key_filename 'replicator.key'
+      ca_filename 'ca.crt'
+      owner node['postgresql']['user']
+      group node['postgresql']['group']
+      mode '0600'
+      action :create
+    end
+
+    # Retrieve PostgreSQL mTLS certificate for postgres user from Vault PKI
+    vault_certificates "postgresql-client-postgres-#{node_id}.#{domain}" do
+      certificate_type 'mtls'
+      fqdn "postgres"
+      alt_names ["postgres"]
+      pki_server_uri lazy { node.run_state['vault_pki_url'] }
+      access_token lazy { node.run_state['vault_pki_token'] }
+      output_dir node['postgresql']['certs_dir']
+      cert_filename 'postgres.crt'
+      key_filename 'postgres.key'
+      ca_filename 'ca.crt'
+      owner node['postgresql']['user']
+      group node['postgresql']['group']
+      mode '0600'
+      action :create
+    end
+
+    # Retrieve PostgreSQL mTLS certificate for admin user from Vault PKI
+    vault_certificates "postgresql-client-#{admin_user_name}-#{node_id}.#{domain}" do
+      certificate_type 'mtls'
+      fqdn admin_user_name
+      alt_names [admin_user_name]
+      pki_server_uri lazy { node.run_state['vault_pki_url'] }
+      access_token lazy { node.run_state['vault_pki_token'] }
+      output_dir node['postgresql']['certs_dir']
+      cert_filename "#{admin_user_name}.crt"
+      key_filename "#{admin_user_name}.key"
+      ca_filename 'ca.crt'
+      owner node['postgresql']['user']
+      group node['postgresql']['group']
+      mode '0600'
+      action :create
+      only_if { node_id == 'psql1' } # Only create admin client cert on first node to avoid duplicates in Vault PKI
+    end
+  else
+    # Use ssl_certs resource for self-signed certificates
+    ssl_certs 'ppc_cluster_ca' do
+      ca_name 'PostgreSQL Patroni Cluster Root CA'
+      output_dir node['postgresql']['certs_dir']
+      cluster true
+      ca_node_id "etcd1"
+      node_id node_id
+      unique_id unique_id
+      role_name 'postgresql_patroni_cluster'
+      key_size 4096
+      validity_days 3650
+      organization 'PostgreSQL Patroni Cluster'
+      ca_cert_filename 'ca.crt'
+      ca_key_filename 'ca.key'
+      owner node['postgresql']['user']
+      group node['postgresql']['group']
+      action :create_ca
+    end
+
+    # Generate PostgreSQL server certificate with SANs
+    ssl_certs 'postgresql_server_cert' do
+      output_dir node['postgresql']['certs_dir']
+      ca_node_id "etcd1"
+      common_name ""
+      san_dns lazy { ["postgresql.#{domain}", "#{hostname}.#{domain}", "patroni", "replicator", "postgres", "localhost", "metricbeat" ] + node.run_state['haproxy_nodes'] }
+      san_ip []
+      cert_name 'server'
+      cert_validity_days 3650
+      owner node['postgresql']['user']
+      group node['postgresql']['group']
+      action :generate_cert
+    end
+
+    # Generate PostgreSQL replicator certificate with SANs
+    ssl_certs 'postgresql_replication_cert' do
+      output_dir node['postgresql']['certs_dir']
+      ca_node_id "etcd1"
+      common_name "replicator"
+      san_dns ["replicator"]
+      san_ip []
+      cert_name 'replicator'
+      cert_validity_days 3650
+      owner node['postgresql']['user']
+      group node['postgresql']['group']
+      action :generate_cert
+    end
+
+    # Generate PostgreSQL client certificate for postgres user with SANs
+    ssl_certs 'postgresql_postgres_client_cert' do
+      output_dir node['postgresql']['certs_dir']
+      ca_node_id "etcd1"
+      common_name "postgres"
+      san_dns ["postgres"]
+      san_ip []
+      cert_name 'postgres'
+      cert_validity_days 3650
+      owner node['postgresql']['user']
+      group node['postgresql']['group']
+      action :generate_cert
+    end
+
+    # Generate PostgreSQL client certificate for admin user with SANs
+    ssl_certs 'postgresql_admin_client_cert' do
+      output_dir node['postgresql']['certs_dir']
+      ca_node_id "etcd1"
+      common_name admin_user_name
+      san_dns [admin_user_name]
+      san_ip []
+      cert_name admin_user_name
+      cert_validity_days 3650
+      owner node['postgresql']['user']
+      group node['postgresql']['group']
+      action :generate_cert
+      only_if { node_id == 'psql1' } # Only create admin client cert on first node to avoid duplicates in self-signed certs
+    end
+  end
+
+  # Create patroni certs directory
+  directory node['patroni']['certs_dir'] do
+    owner node['patroni']['user']
+    group node['patroni']['group']
+    mode '0700'
     recursive true
     action :create
   end
 
-  # Wait for certificate generation on etcd node and retrieve certificates
-  ruby_block 'Wait for certificate generation on etcd node...' do
-    block do
-      require 'chef/search/query'
-      query = Chef::Search::Query.new
-      tries = 0
-      cert_ready = nil
-      until cert_ready == 'true' || tries >= 60
-        search_result = query.search(:node, "metadata_postgresql_patroni_cluster_unique_id:#{unique_id} AND metadata_postgresql_patroni_cluster_node_id:etcd AND shared_cert_ready:true")
-        unless search_result.first.empty?
-          cert_ready = search_result.first.first['shared']['cert_ready']
-        end
-        Chef::Log.info("Waiting for certificate generation on etcd node... #{cert_ready}")
-        sleep 10
-        tries += 1
-      end
-
-      if cert_ready != 'true'
-        raise 'Certificate generation on etcd node timed out.'
-      end
-      
-      Chef::Log.info("Certificate generation completed. Retrieving certificates from etcd node...")
-      etcd_node = search_result.first.first
-      node.normal['shared'] ||= {}
-      node.normal['shared']['root_ca_crt'] = etcd_node['shared']['root_ca_crt']
-      node.normal['shared']["#{node_id}_server_key"] = etcd_node['shared']["#{node_id}_server_key"]
-      node.normal['shared']["#{node_id}_server_crt"] = etcd_node['shared']["#{node_id}_server_crt"]
-      node.normal['shared']['client_key'] = etcd_node['shared']['client_key']
-      node.normal['shared']['client_crt'] = etcd_node['shared']['client_crt']
-      node.save
-    end
-    action :run
-  end
-
-  # Create certificate files from shared attributes
-  file "#{node['postgresql']['certs_dir']}/rootCA.crt" do
-    content lazy { node['shared']['root_ca_crt'] }
-    owner node['postgresql']['user']
-    group node['postgresql']['group']
-    mode '0644'
+  # Create symlinks from patroni certs dir to postgresql certs
+  link "#{node['patroni']['certs_dir']}/ca.crt" do
+    to "#{node['postgresql']['certs_dir']}/ca.crt"
+    owner node['patroni']['user']
+    group node['patroni']['group']
     action :create
   end
 
-  file "#{node['postgresql']['certs_dir']}/server.key" do
-    content lazy { node['shared']["#{node_id}_server_key"] }
-    owner node['postgresql']['user']
-    group node['postgresql']['group']
-    mode '0600'
+  link "#{node['patroni']['certs_dir']}/server.crt" do
+    to "#{node['postgresql']['certs_dir']}/server.crt"
+    owner node['patroni']['user']
+    group node['patroni']['group']
     action :create
   end
 
-  file "#{node['postgresql']['certs_dir']}/server.crt" do
-    content lazy { node['shared']["#{node_id}_server_crt"] }
-    owner node['postgresql']['user']
-    group node['postgresql']['group']
-    mode '0644'
+  link "#{node['patroni']['certs_dir']}/server.key" do
+    to "#{node['postgresql']['certs_dir']}/server.key"
+    owner node['patroni']['user']
+    group node['patroni']['group']
     action :create
   end
 
-  file "#{node['postgresql']['certs_dir']}/client.key" do
-    content lazy { node['shared']['client_key'] }
-    owner node['postgresql']['user']
-    group node['postgresql']['group']
-    mode '0600'
+  link "#{node['patroni']['certs_dir']}/postgres.crt" do
+    to "#{node['postgresql']['certs_dir']}/postgres.crt"
+    owner node['patroni']['user']
+    group node['patroni']['group']
     action :create
   end
 
-  file "#{node['postgresql']['certs_dir']}/client.crt" do
-    content lazy { node['shared']['client_crt'] }
-    owner node['postgresql']['user']
-    group node['postgresql']['group']
-    mode '0644'
+  link "#{node['patroni']['certs_dir']}/postgres.key" do
+    to "#{node['postgresql']['certs_dir']}/postgres.key"
+    owner node['patroni']['user']
+    group node['patroni']['group']
     action :create
   end
 
-  Chef::Log.info("SSL certificates retrieved and configured for PostgreSQL node #{node_id}")
+  link "#{node['patroni']['certs_dir']}/replicator.crt" do
+    to "#{node['postgresql']['certs_dir']}/replicator.crt"
+    owner node['patroni']['user']
+    group node['patroni']['group']
+    action :create
+  end
+
+  link "#{node['patroni']['certs_dir']}/replicator.key" do
+    to "#{node['postgresql']['certs_dir']}/replicator.key"
+    owner node['patroni']['user']
+    group node['patroni']['group']
+    action :create
+  end
 end
 
 if node['platform_family'] == 'rhel'
-  postgresql_port = node['metadata']['postgresql_patroni_cluster']['postgresql_port'] || '5432'
   execute 'Open PostgreSQL port in firewall' do
     command <<-EOF
-    firewall-cmd --permanent --add-port=#{postgresql_port}/tcp
+    firewall-cmd --permanent --add-port=5432/tcp
     firewall-cmd --reload
     EOF
     action :run
@@ -234,3 +398,58 @@ if node['platform_family'] == 'rhel'
   end
 end
 
+# Convert admin user key to DER format (must be a proper resource, not nested in ruby_block)
+execute "convert_#{admin_user_name}_key_to_der" do
+  command "openssl rsa -in #{node['postgresql']['certs_dir']}/#{admin_user_name}.key -outform DER -out #{node['postgresql']['certs_dir']}/#{admin_user_name}.der"
+  not_if File.exist?("#{node['postgresql']['certs_dir']}/#{admin_user_name}.der")
+  only_if { configure_ssl }
+  action :run
+  only_if { node_id == 'psql1' }
+end
+
+# Build service_secret hash at converge time so cert files written earlier in this
+# run are already present on disk when we read and base64-encode them.
+ruby_block 'build postgresql service_secret' do
+  block do
+    require 'base64'
+    require 'json'
+
+    address = node.run_state['haproxy_nodes'].sort.first || "#{hostname}.#{domain}"
+    admin_user_name = node['metadata']['postgresql_patroni_cluster']['admin_user_name']
+    admin_user_password = node['metadata']['postgresql_patroni_cluster']['admin_user_password']
+    database_name = node['metadata']['postgresql_patroni_cluster']['database_name']
+
+    secrets = {
+      'address'      => "#{address}",
+      'address_port' => "#{address}:5432",
+      'port'         => "5432",
+      'username'     => admin_user_name,
+      'password'     => admin_user_password,
+      'db_name'      => database_name,
+    }
+
+    if configure_ssl
+      ca_pem   = ::File.read("#{node['postgresql']['certs_dir']}/server.crt")
+      cert_pem = ::File.read("#{node['postgresql']['certs_dir']}/#{admin_user_name}.crt")
+      key_pem  = ::File.read("#{node['postgresql']['certs_dir']}/#{admin_user_name}.key")
+      key_der  = ::File.read("#{node['postgresql']['certs_dir']}/#{admin_user_name}.der")
+
+      secrets['cacert']  = Base64.strict_encode64(ca_pem)
+      secrets['cert']    = Base64.strict_encode64(cert_pem)
+      secrets['key']     = Base64.strict_encode64(key_pem)
+      secrets['key_der'] = Base64.strict_encode64(key_der)
+    end
+    node.run_state['postgresql_service_secret'] = secrets
+  end
+  only_if { node_id == 'psql1' }
+end
+
+file '/etc/cinc/service_secret.json' do
+  owner     'root'
+  group     'root'
+  mode      '0600'
+  sensitive true
+  content   lazy { JSON.pretty_generate(node.run_state['postgresql_service_secret']) }
+  action    :create
+  only_if { node_id == 'psql1' }
+end

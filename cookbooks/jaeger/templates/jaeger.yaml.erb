@@ -1,5 +1,12 @@
 # Jaeger v2 standalone query configuration
 service:
+  telemetry:
+    logs:
+      level: info
+    traces:
+      level: none
+    metrics:
+      level: basic
   extensions: [jaeger_storage, jaeger_query]
   pipelines:
     traces:
@@ -43,8 +50,18 @@ receivers:
     protocols:
       grpc:
         endpoint: 0.0.0.0:4317
+<% if @ssl_enabled %>
+        tls:
+          cert_file: <%= @tls_cert_file %>
+          key_file: <%= @tls_key_file %>
+<% end %>
       http:
         endpoint: 0.0.0.0:4318
+<% if @ssl_enabled %>
+        tls:
+          cert_file: <%= @tls_cert_file %>
+          key_file: <%= @tls_key_file %>
+<% end %>
 
 processors:
   batch:

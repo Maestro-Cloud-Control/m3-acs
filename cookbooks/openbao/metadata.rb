@@ -1,7 +1,7 @@
 name 'openbao'
 maintainer 'The Authors'
 maintainer_email 'you@example.com'
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures OpenBao'
 long_description 'Installs/Configures OpenBao'
 version '0.0.1'

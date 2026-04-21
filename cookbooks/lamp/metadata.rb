@@ -1,7 +1,7 @@
 name 'lamp'
 maintainer ''
 maintainer_email ''
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures lamp stack'
 long_description 'Installs/Configures lamp stack'
 version '0.1.1'

@@ -32,6 +32,11 @@ include_recipe 'redis_sentinel::sentinel'
 if node['metadata']['redis_sentinel']['enable_backup'] == 'true'
   node.normal['backup']['server_name'] = node['metadata']['redis_sentinel']['backup_server']
   node.normal['backup']['role'] = 'redis'
+  if node['metadata']['redis_sentinel']['hostname'] && node['metadata']['redis_sentinel']['domain']
+    node.normal['backup']['fqdn'] = "#{node['metadata']['redis_sentinel']['hostname']}.#{node['metadata']['redis_sentinel']['domain']}"
+  else
+    node.normal['backup']['fqdn'] = node['ipaddress']
+  end
   include_recipe 'bareos_server::install_client'
 end
 

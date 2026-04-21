@@ -6,17 +6,9 @@
 
 uid = node['metadata']['kafka_node']['unique_id']
 node_id = node['metadata']['kafka_node']['node_id']
-keystore_password = node['metadata']['kafka_node']['keystore_password']
+hostname = node['metadata']['kafka_node']['hostname']
 domain = node['metadata']['kafka_node']['domain']
-
-domain_provided = domain != '-'
-
-if domain_provided
-  log "Using provided domain: #{domain}"
-else
-  log "Using default domain for Kafka Connect: kafka<i>.#{uid}.local"
-  domain = "#{uid}.local"
-end
+keystore_password = node['metadata']['kafka_node']['keystore_password']
 
 # Ensure the config directory exists for Kafka Connect
 directory "#{node['kafka']['dir']}/config/connect" do
@@ -61,7 +53,7 @@ template "#{node['kafka']['dir']}/config/connect/connect-distributed.properties"
   sensitive true
   action :create
   variables(
-    bootstrap_servers: "kafka01.#{domain}:9092,kafka02.#{domain}:9092,kafka03.#{domain}:9092",
+    bootstrap_servers: lazy { node.run_state['bootstrap_servers'] },
     group_id: "connect-cluster-#{uid}",
     ssl_truststore_location: "#{node['kafka']['dir']}/ssl/kafka.truststore.jks",
     ssl_truststore_password: keystore_password,
@@ -70,10 +62,10 @@ template "#{node['kafka']['dir']}/config/connect/connect-distributed.properties"
     config_storage_topic: "connect-cluster-configs",
     offset_storage_topic: "connect-cluster-offsets",
     status_storage_topic: "connect-cluster-status",
-    config_storage_replication_factor: 3,
-    offset_storage_replication_factor: 3,
-    status_storage_replication_factor: 3,
-    rest_host_name: node['nodes_dns'][node_id],
+    config_storage_replication_factor: lazy { [node.run_state['kafka_cluster_nodes'].size, 3].min },
+    offset_storage_replication_factor: lazy { [node.run_state['kafka_cluster_nodes'].size, 3].min },
+    status_storage_replication_factor: lazy { [node.run_state['kafka_cluster_nodes'].size, 3].min },
+    rest_host_name: "#{hostname}.#{domain}",
     rest_port: 8083,
     kafka_dir: node['kafka']['dir'],
     jdbc_connector_filename: node['kafka']['connect']['jdbc_connector']['filename'],
@@ -134,31 +126,33 @@ end
 systemd_unit 'kafka-connect.service' do
   content({
     Unit: {
-      Description: 'Kafka Connect (Distributed)',
-      After: 'kafka.service',
-      Requires: 'kafka.service'
+      Description: 'Kafka Connect (Distributed)'
+      # After: 'kafka.service',
+      # Requires: 'kafka.service'
     },
     Service: {
       Type: 'simple',
       User: node['kafka']['user'],
       Group: node['kafka']['group'],
       Environment: [
-        "KAFKA_LOG4J_OPTS=-Dlog4j.configuration=file:#{node['kafka']['dir']}/config/connect/connect-log4j.properties",
-        "KAFKA_HEAP_OPTS=-Xmx600M -Xms600M",
-        "KAFKA_JVM_PERFORMANCE_OPTS=-Xmx600M -Xms600M"
+        "KAFKA_LOG4J_OPTS=-Dlog4j.configuration=file:#{node['kafka']['dir']}/config/connect/connect-log4j.properties"
+        # "KAFKA_HEAP_OPTS=-Xmx600M -Xms600M",
+        # "KAFKA_JVM_PERFORMANCE_OPTS=-Xmx600M -Xms600M"
       ],
-      ExecStart: "#{node['kafka']['dir']}/bin/connect-distributed.sh #{node['kafka']['dir']}/config/connect/connect-distributed.properties",
+      ExecStart: "#{node['kafka']['dir']}/bin/connect-distributed.sh #{node['kafka']['dir']}/config/connect/connect-distributed.properties > /var/log/kafka-connect.log",
       ExecStop: '/bin/kill -TERM $MAINPID',
       Restart: 'always',
-      RestartSec: '10',
-      StandardOutput: 'journal',
-      StandardError: 'journal'
+      RestartSec: '10'
     },
     Install: {
       WantedBy: 'multi-user.target'
     }
   })
-  action [:create, :enable, :start]
+  action [:create, :enable]
+end
+
+service 'kafka-connect' do
+  action :start
 end
 
 log "Kafka Connect distributed mode configured for node #{node_id}"

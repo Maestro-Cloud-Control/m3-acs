@@ -18,6 +18,11 @@ include_recipe 'minio::install_minio'
 if node['metadata']['minio']['enable_backup'] == 'true'
   node.normal['backup']['server_name'] = node['metadata']['minio']['backup_server']
   node.normal['backup']['role'] = 'minio'
+  if node['metadata']['minio']['hostname'] && node['metadata']['minio']['domain']
+    node.normal['backup']['fqdn'] = "#{node['metadata']['minio']['hostname']}.#{node['metadata']['minio']['domain']}"
+  else
+    node.normal['backup']['fqdn'] = node['ipaddress']
+  end
   include_recipe 'bareos_server::install_client'
 end
 

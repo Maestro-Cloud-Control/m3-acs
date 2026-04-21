@@ -1,7 +1,7 @@
 name 'nexus_acs'
 maintainer ''
 maintainer_email ''
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures Nexus'
 long_description 'Installs/Configures Nexus'
 version '0.1.0'

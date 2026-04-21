@@ -31,8 +31,8 @@ default['haproxy']['stats']['refresh'] = '5s'
 
 # Timeouts
 default['haproxy']['timeout']['connect'] = '10s'
-default['haproxy']['timeout']['client'] = '1m'
-default['haproxy']['timeout']['server'] = '1m'
+default['haproxy']['timeout']['client'] = '15m'
+default['haproxy']['timeout']['server'] = '15m'
 
 # Logging
 default['haproxy']['log']['facility'] = 'local0'

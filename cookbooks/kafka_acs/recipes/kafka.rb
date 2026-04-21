@@ -67,7 +67,7 @@ bash 'unpack_kafka' do
 end
 
 if node['metadata']['kafka']['add_data_volume'] == 'true'
-  mount_path node['kafka']['logdir'] do
+  mount_path node['kafka']['dir'] do
     device node['kafka']['data_device_path']
     fstype 'ext4'
     mount_options 'defaults'
@@ -76,7 +76,7 @@ if node['metadata']['kafka']['add_data_volume'] == 'true'
     action :mount
   end
 else
-  directory node['kafka']['logdir'] do
+  directory node['kafka']['dir'] do
     owner node['kafka']['user']
     group node['kafka']['group']
     mode '0700'
@@ -86,26 +86,22 @@ else
 end
 
 # Add kafka hostname to /etc/hosts
+hostname = node['metadata']['kafka']['hostname']
 domain = node['metadata']['kafka']['domain']
-kafka_hostname = "kafka.#{domain}"
+kafka_hostname = "#{hostname}.#{domain}"
 
-file '/etc/hosts' do
-  content lazy {
-    current_content = ::File.exist?('/etc/hosts') ? ::File.read('/etc/hosts') : ''
-    unless current_content.include?(domain)
-      current_content + "\n#{node['ipaddress']} #{kafka_hostname}\n"
-    else
-      current_content
-    end
-  }
-  mode '0644'
-  action :create
-  not_if { ::File.exist?('/etc/hosts') && ::File.read('/etc/hosts').include?(domain) }
+execute 'add kafka hostname to /etc/hosts' do
+  command "echo '#{node['ipaddress']} #{kafka_hostname}' >> /etc/hosts"
+  not_if "grep -q '#{kafka_hostname}' /etc/hosts"
 end
 
 # --- Refactored SSL Certificate and Keystore/Truststore Creation ---
 certs_dir = node['kafka']['certs_dir']
 keystore_password = node['metadata']['kafka']['keystore_password']
+hostname = node['metadata']['kafka']['hostname']
+domain = node['metadata']['kafka']['domain']
+use_pki_cert = node['metadata']['kafka']['use_pki_cert'] == 'true'
+vault_service_name = node['metadata']['kafka']['vault_service_name']
 
 directory certs_dir do
   owner node['kafka']['user']
@@ -115,127 +111,195 @@ directory certs_dir do
   recursive true
 end
 
-log 'Generating certificates...'
+log "Kafka SSL configuration: use_pki_cert=#{use_pki_cert}, hostname=#{hostname}, domain=#{domain}"
 
-# Generate CA key and cert (if not exist)
-bash 'Generate CA cert and key' do
-  user node['kafka']['user']
-  group node['kafka']['group']
-  cwd certs_dir
-  live_stream true
-  # sensitive true
-  code <<-EOH
-    set -e
-    openssl req -new -x509 -nodes \
-      -keyout kafka-ca.key \
-      -out kafka-ca.crt \
-      -days 36500 \
-      -subj "/CN=KafkaClusterCA"
-  EOH
-  only_if { !::File.exist?("#{certs_dir}/kafka-ca.crt") }
-end
+# Certificate setup
+if use_pki_cert
+  # Use Vault PKI for certificates
+  ruby_block 'Retrieve Vault PKI credentials for Kafka' do
+    block do
+      extend Eporch2::Helpers
+      vault_details = find_vault_pki_service(vault_service_name)
+      node.run_state['vault_pki_token'] = vault_details[:token]
+      node.run_state['vault_pki_url'] = vault_details[:url]
+      Chef::Log.info("Using Vault PKI server at #{vault_details[:url]}")
+    end
+    action :run
+  end
 
-# Generate san.cnf
-template "#{certs_dir}/openssl-san-kafka.cnf" do
-  source 'kafka-san.cnf.erb'
-  owner node['kafka']['user']
-  group node['kafka']['group']
-  mode '0600'
-  sensitive true
-  variables(
-    domain: domain,
-    san_dns: ["kafka.#{domain}", node['fqdn']]
-  )
-  action :create
-  only_if { !::File.exist?("#{certs_dir}/openssl-san-kafka.cnf") }
-end
+  vault_certificates "#{hostname}.#{domain}" do
+    certificate_type 'subdomain'
+    pki_server_uri lazy { node.run_state['vault_pki_url'] } 
+    access_token lazy { node.run_state['vault_pki_token'] }
+    fqdn "#{hostname}.#{domain}"
+    alt_names ["#{hostname}.#{domain}"]
+    output_dir certs_dir
+    cert_filename 'kafka.crt'
+    key_filename 'kafka.key'
+    ca_filename 'kafka-ca.crt'
+    owner node['kafka']['user']
+    group node['kafka']['group']
+    mode '0600'
+    action :create
+  end
 
-# Generate certs for Kafka nodes
-bash 'Generate kafka cert and key' do
-  user node['kafka']['user']
-  group node['kafka']['group']
-  cwd certs_dir
-  live_stream true
-  # sensitive true
-  code <<-EOH
-    set -e
-    openssl req -newkey rsa:2048 -nodes \
-      -keyout kafka.key \
-      -out kafka.csr \
-      -config openssl-san-kafka.cnf
+  # Create fullchain certificate (cert + ca, but NOT key)
+  file "#{certs_dir}/kafka.fullchain.crt" do
+    content lazy {
+      cert = ::File.read("#{certs_dir}/kafka.crt")
+      ca = ::File.read("#{certs_dir}/kafka-ca.crt")
+      cert.strip + "\n" + ca.strip + "\n"
+    }
+    owner node['kafka']['user']
+    group node['kafka']['group']
+    mode '0600'
+    action :create
+  end
 
-    openssl x509 -req \
-      -in kafka.csr \
-      -CA kafka-ca.crt \
-      -CAkey kafka-ca.key \
-      -CAcreateserial \
-      -out kafka.crt \
-      -days 365 \
-      -extensions v3_req \
-      -extfile openssl-san-kafka.cnf
+  # Generate PKCS12 keystore from Vault certificates
+  bash 'generate_pkcs12_keystore_vault' do
+    user node['kafka']['user']
+    group node['kafka']['group']
+    cwd certs_dir
+    code <<-BASH
+      set -e
+      openssl pkcs12 -export \
+        -in kafka.fullchain.crt \
+        -inkey kafka.key \
+        -name kafka \
+        -out kafka.p12 \
+        -passout pass:#{keystore_password}
+    BASH
+    not_if { ::File.exist?("#{certs_dir}/kafka.p12") }
+  end
 
-    cat kafka.crt kafka-ca.crt > kafka.fullchain.crt
-  EOH
-  only_if { !::File.exist?("#{certs_dir}/kafka.fullchain.crt") }
-end
+  # Import PKCS12 into JKS keystore
+  bash 'import_pkcs12_to_jks_keystore_vault' do
+    user node['kafka']['user']
+    group node['kafka']['group']
+    cwd certs_dir
+    code <<-BASH
+      set -e
+      keytool -importkeystore \
+        -deststorepass #{keystore_password} \
+        -destkeypass #{keystore_password} \
+        -destkeystore kafka.keystore.jks \
+        -srckeystore kafka.p12 \
+        -srcstoretype PKCS12 \
+        -srcstorepass #{keystore_password} \
+        -alias kafka
+    BASH
+    not_if { ::File.exist?("#{certs_dir}/kafka.keystore.jks") }
+  end
 
-# Generate keystore and truststore for Kafka
-bash "Generate PCKS12 keystore" do
-  user node['kafka']['user']
-  group node['kafka']['group']
-  cwd certs_dir
-  live_stream true
-  # sensitive true
-  code <<-EOH
-    set -e
-    openssl pkcs12 -export \
-      -in kafka.fullchain.crt \
-      -inkey kafka.key \
-      -chain -CAfile kafka-ca.crt \
-      -name kafka \
-      -out kafka.p12 \
-      -passout pass:#{keystore_password}
-  EOH
-  only_if { !::File.exist?("#{certs_dir}/kafka.p12") }
-end
+  # Create JKS truststore with CA certificate
+  bash 'create_jks_truststore_vault' do
+    user node['kafka']['user']
+    group node['kafka']['group']
+    cwd certs_dir
+    code <<-BASH
+      set -e
+      keytool -import -trustcacerts -alias CARoot \
+        -file kafka-ca.crt \
+        -keystore kafka.truststore.jks \
+        -storepass #{keystore_password} \
+        -noprompt
+    BASH
+    not_if { ::File.exist?("#{certs_dir}/kafka.truststore.jks") }
+  end
+else
+  # Use ssl_certs resource for self-signed certificates
+  ssl_certs 'kafka_ca' do
+    ca_name 'Kafka Root CA'
+    output_dir certs_dir
+    cluster false
+    key_size 4096
+    validity_days 3650
+    organization 'Kafka Service'
+    ca_cert_filename 'kafka-ca.crt'
+    ca_key_filename 'kafka-ca.key'
+    owner node['kafka']['user']
+    group node['kafka']['group']
+    action :create_ca
+  end
 
-# Import PKCS12 into JKS keystore
-bash "Import PKCS12 into JKS" do
-  user node['kafka']['user']
-  group node['kafka']['group']
-  cwd certs_dir
-  live_stream true
-  # sensitive true
-  code <<-EOH
-    set -e
-    keytool -importkeystore \
-      -deststorepass #{keystore_password} \
-      -destkeypass #{keystore_password} \
-      -destkeystore kafka.keystore.jks \
-      -srckeystore kafka.p12 \
-      -srcstoretype PKCS12 \
-      -srcstorepass #{keystore_password} \
-      -alias kafka
-  EOH
-  only_if { !::File.exist?("#{certs_dir}/kafka.keystore.jks") }
-end
+  # Generate Kafka server certificate
+  ssl_certs 'kafka_server_cert' do
+    output_dir certs_dir
+    common_name "#{hostname}.#{domain}"
+    san_dns ["#{hostname}.#{domain}", node['fqdn']]
+    san_ip [node['ipaddress']]
+    cert_name 'kafka'
+    cert_validity_days 3650
+    owner node['kafka']['user']
+    group node['kafka']['group']
+    action :generate_cert
+  end
 
-# Create truststore with CA if not exists
-bash "Import PKCS12 into JKS" do
-  user node['kafka']['user']
-  group node['kafka']['group']
-  cwd certs_dir
-  live_stream true
-  # sensitive true
-  code <<-EOH
-    set -e
-    keytool -import -trustcacerts -alias CARoot \
-      -file kafka-ca.crt \
-      -keystore kafka.truststore.jks \
-      -storepass #{keystore_password} \
-      -noprompt
-  EOH
-  only_if { !::File.exist?("#{certs_dir}/kafka.truststore.jks") }
+  # Create fullchain certificate (cert + ca, but NOT key)
+  file "#{certs_dir}/kafka.fullchain.crt" do
+    content lazy {
+      cert = ::File.read("#{certs_dir}/kafka.crt")
+      ca = ::File.read("#{certs_dir}/kafka-ca.crt")
+      cert.strip + "\n" + ca.strip + "\n"
+    }
+    owner node['kafka']['user']
+    group node['kafka']['group']
+    mode '0600'
+    action :create
+  end
+
+  # Generate PKCS12 keystore from self-signed certificates
+  bash 'generate_pkcs12_keystore_self_signed' do
+    user node['kafka']['user']
+    group node['kafka']['group']
+    cwd certs_dir
+    code <<-BASH
+      set -e
+      openssl pkcs12 -export \
+        -in kafka.fullchain.crt \
+        -inkey kafka.key \
+        -name kafka \
+        -out kafka.p12 \
+        -passout pass:#{keystore_password}
+    BASH
+    not_if { ::File.exist?("#{certs_dir}/kafka.p12") }
+  end
+
+  # Import PKCS12 into JKS keystore
+  bash 'import_pkcs12_to_jks_keystore_self_signed' do
+    user node['kafka']['user']
+    group node['kafka']['group']
+    cwd certs_dir
+    code <<-BASH
+      set -e
+      keytool -importkeystore \
+        -deststorepass #{keystore_password} \
+        -destkeypass #{keystore_password} \
+        -destkeystore kafka.keystore.jks \
+        -srckeystore kafka.p12 \
+        -srcstoretype PKCS12 \
+        -srcstorepass #{keystore_password} \
+        -alias kafka
+    BASH
+    not_if { ::File.exist?("#{certs_dir}/kafka.keystore.jks") }
+  end
+
+  # Create JKS truststore with CA certificate
+  bash 'create_jks_truststore_self_signed' do
+    user node['kafka']['user']
+    group node['kafka']['group']
+    cwd certs_dir
+    code <<-BASH
+      set -e
+      keytool -import -trustcacerts -alias CARoot \
+        -file kafka-ca.crt \
+        -keystore kafka.truststore.jks \
+        -storepass #{keystore_password} \
+        -noprompt
+    BASH
+    not_if { ::File.exist?("#{certs_dir}/kafka.truststore.jks") }
+  end
 end
 
 # Generate cluster ID for KRaft mode

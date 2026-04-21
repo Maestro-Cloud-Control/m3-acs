@@ -4,3 +4,4 @@ metadata
 
 cookbook 'eporch2', path: '../eporch2'
 cookbook 'bareos_server', path: '../bareos_server'
+cookbook 'elastic_stack_cluster', path: '../elastic_stack_cluster'

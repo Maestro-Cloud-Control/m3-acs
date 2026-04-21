@@ -1,0 +1,16 @@
+{
+  "name": "k8s_cluster",
+  "description": "A role to configure k8s cluster node",
+  "json_class": "Chef::Role",
+  "default_attributes": {
+
+  },
+  "override_attributes": {
+
+  },
+  "chef_type": "role",
+  "run_list": [
+    "recipe[k8s_cluster]"
+  ],
+  "env_run_lists": {}
+}

@@ -10,6 +10,10 @@ include_recipe 'elastic_stack_cluster::install_metricbeat'
 include_recipe 'elastic_stack_cluster::install_auditbeat'
 include_recipe 'elastic_stack_cluster::install_heartbeat'
 
+hostname = node['metadata']['redis_sentinel']['hostname']
+domain = node['metadata']['redis_sentinel']['domain']
+fqdn = "#{hostname}.#{domain}"
+node_id = node['metadata']['redis_sentinel']['node_id']
 configure_ssl = node['metadata']['redis_sentinel']['configure_ssl'] == 'true'
 service_port = configure_ssl ? "#{node['metadata']['redis_sentinel']['port'].to_i + 1}" : node['metadata']['redis_sentinel']['port']
 sentinel_port = node['metadata']['redis_sentinel']['sentinel_port'] || '26379'
@@ -26,12 +30,10 @@ template '/etc/heartbeat/monitors.d/redis-tcp.yml' do
   group 'root'
   mode '0644'
   variables(
-    monitor_id: 'redis-tcp-port',
-    monitor_name: 'Redis Port Check',
-    schedule: '@every 30s',
-    hosts: ["localhost:#{service_port}"],
-    check_send: 'PING\r\n',
-    check_receive: 'PONG',
+    monitor_id: "redis-node-#{node_id}",
+    monitor_name: "Redis Port Check Node #{node_id}",
+    schedule: '@every 10s',
+    hosts: ["#{fqdn}:#{service_port}"],
     ssl_enabled: configure_ssl,
     ssl_ca: configure_ssl ? '/etc/redis/ssl/ca.crt' : nil,
     ssl_certificate: configure_ssl ? '/etc/redis/ssl/server.crt' : nil,
@@ -50,12 +52,10 @@ template '/etc/heartbeat/monitors.d/sentinel-tcp.yml' do
   group 'root'
   mode '0644'
   variables(
-    monitor_id: 'redis-sentinel-tcp-port',
-    monitor_name: 'Redis Sentinel Port Check',
-    schedule: '@every 30s',
-    hosts: ["localhost:#{sentinel_port}"],
-    check_send: 'PING\r\n',
-    check_receive: 'PONG',
+    monitor_id: "redis-sentinel-node-#{node_id}",
+    monitor_name: "Redis Sentinel Port Check Node #{node_id}",
+    schedule: '@every 10s',
+    hosts: ["#{fqdn}:#{sentinel_port}"],
     timeout: '5s'
   )
   notifies :restart, 'service[heartbeat-elastic]', :delayed

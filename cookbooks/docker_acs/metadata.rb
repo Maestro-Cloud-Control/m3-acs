@@ -1,7 +1,7 @@
 name             'docker_acs'
 maintainer       ''
 maintainer_email ''
-license          'All rights reserved'
+license 'Apache 2.0'
 description      'Installs/Configures docker_acs'
 version          '0.3.4'
 

@@ -1,10 +1,10 @@
 name 'elastic_stack_cluster'
 maintainer ''
 maintainer_email ''
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures elastic_stack_cluster with flexible architecture'
 long_description 'Installs/Configures Elasticsearch cluster with optional Logstash and monitoring (Heartbeat, Metricbeat, Filebeat, Auditbeat)'
-version '0.6.0'
+version '1.0.0'
 chef_version '>= 13.0'
 
 depends 'eporch2'

@@ -5,10 +5,10 @@
   metricsets:
    - info
    - keyspace
-  period: 10s
+  period: 20s
 
   # Redis hosts
-  hosts: ["localhost:<%= @port %>"]
+  hosts: ["<%= @host %>:<%= @port %>"]
 
   # Network type to be used for redis connection. Default: tcp
   network: tcp
@@ -23,7 +23,9 @@
   # SSL configuration
   ssl.enabled: true
   ssl.certificate_authorities: ["<%= @ssl_ca %>"]
+<% if @ssl_certificate && @ssl_key -%>
   ssl.certificate: "<%= @ssl_certificate %>"
   ssl.key: "<%= @ssl_key %>"
+<% end -%>
   ssl.verification_mode: certificate
 <% end -%>

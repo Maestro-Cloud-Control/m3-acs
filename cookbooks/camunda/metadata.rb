@@ -1,7 +1,7 @@
 name 'camunda'
 maintainer ''
 maintainer_email ''
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures camunda'
 long_description 'Installs/Configures camunda'
 version '0.1.1'

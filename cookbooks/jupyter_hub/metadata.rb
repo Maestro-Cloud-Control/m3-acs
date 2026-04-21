@@ -1,7 +1,7 @@
 name 'jupyter_hub'
 maintainer ''
 maintainer_email ''
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures jupyter_hub'
 long_description 'Installs/Configures jupyter_hub'
 version '0.1.0'

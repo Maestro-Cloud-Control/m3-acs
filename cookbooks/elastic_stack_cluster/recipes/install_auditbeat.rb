@@ -4,25 +4,19 @@
 #
 # Copyright:: 2025, All Rights Reserved.
 
-# UPDATED: This recipe now connects directly to Elasticsearch (Logstash disabled)
-# Configuration
+# Configuration - support both self-monitoring and external monitoring
+configure_ssl = true
 monitoring_server_name = node['monitoring']['server_name']
 service_agent_name = node['monitoring']['service_agent_name']
 service_agent_name = node['hostname'] if service_agent_name.nil? || service_agent_name.empty?
-configure_ssl = node['monitoring']['ssl_enabled'] != false
 
-Chef::Log.info "Auditbeat service_agent_name: #{service_agent_name}"
-Chef::Log.info "Auditbeat will connect directly to Elasticsearch"
-
+# Check if this is self-monitoring (part of elastic_stack_cluster)
+is_cluster_node = node['metadata']['elastic_stack_cluster'] && node['metadata']['elastic_stack_cluster']['unique_id']
+Chef::Log.info "Metricbeat service_agent_name: #{service_agent_name}"
+Chef::Log.info "Metricbeat mode: #{is_cluster_node ? 'self-monitoring' : 'external monitoring'}"
 raise 'node[\'monitoring\'][\'server_name\'] must be set' if monitoring_server_name.nil? || monitoring_server_name.empty?
 
-# Install Auditbeat
-package 'auditbeat' do
-  version node['elastic_stack_cluster']['components_version']
-  action :install
-end
-
-# Retrieve Beats credentials and Elasticsearch connection info
+# External monitoring - fetch from remote monitoring server
 ruby_block 'fetch_beats_elasticsearch_config' do
   block do
     require 'chef/search/query'
@@ -35,77 +29,59 @@ ruby_block 'fetch_beats_elasticsearch_config' do
       sleep 10
       tries += 1
       
-      result = query.search(:node, "monitoring_server_name:#{monitoring_server_name} AND metadata_elastic_stack_cluster_is_first_node:true")
+      result = query.search(:node, "monitoring_server_name:#{monitoring_server_name} AND monitoring_server_configured:true")
       all_nodes = result.first rescue []
       
       all_nodes.each do |node_candidate|
         if node_candidate['monitoring']
-          monitoring_node = node_candidate
+          monitoring_node = node_candidate['monitoring']
           Chef::Log.info "Found monitoring server"
           break
         end
       end
-      
+
       break if monitoring_node
     end
     
     raise "Could not fetch Beats data from monitoring server: #{monitoring_server_name}" unless monitoring_node
-    
-    # Get Elasticsearch connection info
-    domain = monitoring_node['metadata']['elastic_stack_cluster']['domain']
-    configure_ssl_remote = monitoring_node['metadata']['elastic_stack_cluster']['configure_ssl'] == 'true'
-    
-    es_hosts = []
-    (1..3).each do |i|
-      protocol = configure_ssl_remote ? 'https' : 'http'
-      es_hosts << "#{protocol}://es#{i}.#{domain}:9200"
-    end
-    
-    node.run_state['elasticsearch_hosts'] = es_hosts
-    node.run_state['beats_password'] = monitoring_node['elastic_stack_cluster']['beats_password']
-    
-    # Get CA certificate if SSL is enabled
-    if configure_ssl_remote && monitoring_node['shared'] && monitoring_node['shared']['ca']
-      node.run_state['monitoring_ca'] = monitoring_node['shared']['ca']
-    end
-    
-    # Build hosts entry
-    hosts_entries = []
-    (1..3).each do |i|
-      # Need to search for actual IPs
-      es_node_result = query.search(:node, "metadata_elastic_stack_cluster_unique_id:#{monitoring_node['metadata']['elastic_stack_cluster']['unique_id']} AND metadata_elastic_stack_cluster_node_number:#{i}")
-      es_node = es_node_result.first.first rescue nil
-      if es_node
-        hosts_entries << "#{es_node['ipaddress']} es#{i}.#{domain}"
-      end
-    end
-    node.run_state['hosts_entry'] = hosts_entries.join("\n")
+
+    node.run_state['connection_hosts'] = monitoring_node['connection_hosts']
+    node.run_state['hosts_entry'] = monitoring_node['hosts_entry']
+    node.run_state['beats_password'] = monitoring_node['beats_password']
+    node.run_state['ca_content'] = monitoring_node['ca_content']
+
+    Chef::Log.info "Successfully fetched Beats configuration from monitoring server: #{monitoring_server_name}"
+
+    hosts_file = '/etc/hosts'
+    marker_begin = "# BEGIN MONITORING_SERVER_DATA"
+    marker_end = "# END MONITORING_SERVER_DATA"
+    hosts_content = ::File.read(hosts_file)
+    hosts_content.gsub!(/#{Regexp.escape(marker_begin)}.*?#{Regexp.escape(marker_end)}\n?/m, '')
+    hosts_content = hosts_content.rstrip + "\n" + marker_begin + "\n" + monitoring_node['hosts_entry'] + "\n" + marker_end + "\n"
+    ::File.write(hosts_file, hosts_content)
+
+    Chef::Log.info("Updated /etc/hosts with monitoring server entry")
   end
 end
 
-# Add hosts entry if provided
-execute 'add_hosts_entry' do
-  command lazy { "echo '# Beats hosts:\n#{node.run_state['hosts_entry']}' >> /etc/hosts" }
-  only_if { node.run_state['hosts_entry'] && !node.run_state['hosts_entry'].empty? }
-  not_if "grep -q 'Beats' /etc/hosts"
+package 'auditbeat' do
+  version node['elastic_stack_cluster']['components_version']
+  action :install
 end
 
-# Copy SSL CA certificate for Auditbeat if SSL is enabled
-if configure_ssl
-  directory '/etc/auditbeat/certs' do
-    owner 'root'
-    group 'root'
-    mode '0755'
-    action :create
-  end
+directory '/etc/auditbeat/certs' do
+  owner 'root'
+  group 'root'
+  mode '0755'
+  action :create
+end
 
-  file '/etc/auditbeat/certs/ca.crt' do
-    content lazy { node.run_state['monitoring_ca'] }
-    owner 'root'
-    group 'root'
-    mode '0644'
-    action :create
-  end
+file '/etc/auditbeat/certs/ca.crt' do
+  content lazy { node.run_state['ca_content'] }
+  owner 'root'
+  group 'root'
+  mode '0644'
+  action :create
 end
 
 # Configure Auditbeat
@@ -117,7 +93,7 @@ template '/etc/auditbeat/auditbeat.yml' do
   sensitive true
   variables(
     # Connect directly to Elasticsearch
-    elasticsearch_hosts: lazy { node.run_state['elasticsearch_hosts'] },
+    elasticsearch_hosts: lazy { node.run_state['connection_hosts'] },
     configure_ssl: configure_ssl,
     ca_cert_path: configure_ssl ? '/etc/auditbeat/certs/ca.crt' : nil,
     beats_user: 'beats_writer',

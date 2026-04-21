@@ -8,17 +8,9 @@
 
 uid = node['metadata']['kafka_node']['unique_id']
 node_id = node['metadata']['kafka_node']['node_id']
-keystore_password = node['metadata']['kafka_node']['keystore_password']
+hostname = node['metadata']['kafka_node']['hostname']
 domain = node['metadata']['kafka_node']['domain']
-
-domain_provided = domain != '-'
-
-if domain_provided
-  log "Using provided domain: #{domain}"
-else
-  log "Using default domain for Schema Registry: kafka<i>.#{uid}.local"
-  domain = "#{uid}.local"
-end
+keystore_password = node['metadata']['kafka_node']['keystore_password']
 
 # Update keystore and truststore passwords from metadata if provided
 if keystore_password && keystore_password != '-'
@@ -100,7 +92,7 @@ template "#{node['schema_registry']['config_dir']}/schema-registry.properties" d
     domain: domain,
     protocol: 'https',
     port: 8081,
-    bootstrap_servers: "kafka01.#{domain}:9092,kafka02.#{domain}:9092,kafka03.#{domain}:9092",
+    bootstrap_servers: lazy { node.run_state['bootstrap_servers'] },
     kafka_store_topic: node['schema_registry']['kafka_store_topic'],
     kafka_store_replication_factor: node['schema_registry']['kafka_store_replication_factor'],
     schema_compatibility_level: node['schema_registry']['schema_compatibility_level'],
@@ -155,7 +147,7 @@ end
 # Enable and start Schema Registry service
 service 'schema-registry' do
   supports status: true, restart: true, reload: false
-  action [:enable, :start]
+  action :enable
 end
 
 # Wait for Schema Registry to be ready
@@ -170,7 +162,7 @@ ruby_block 'Wait for Schema Registry to be ready' do
         # Schema Registry always uses HTTPS on port 8082 (8081 + 1 in template)
         protocol = 'https'
         port = 8082
-        hostname = "kafka0#{node_id}.#{domain}"
+        check_hostname = "#{hostname}.#{domain}"
         
         # Full curl command with client certificates for mTLS
         cmd = "curl -s --cacert #{node['kafka']['dir']}/ssl/kafka-ca.crt " \
@@ -178,13 +170,13 @@ ruby_block 'Wait for Schema Registry to be ready' do
               "--key #{node['kafka']['dir']}/ssl/kafka.key " \
               "--connect-timeout 5 --max-time 10 " \
               "-o /dev/null -w '%{http_code}' " \
-              "#{protocol}://#{hostname}:#{port}/subjects"
+              "#{protocol}://#{check_hostname}:#{port}/subjects"
         
         result = `#{cmd}`.strip
         
         # Check if the response is HTTP 200
         if result == '200'
-          Chef::Log.info("Schema Registry is ready on #{hostname}:#{port}")
+          Chef::Log.info("Schema Registry is ready on #{check_hostname}:#{port}")
           registry_ready = true
         else
           Chef::Log.info("Schema Registry not ready yet, waiting... (#{retries + 1}/#{max_retries})")

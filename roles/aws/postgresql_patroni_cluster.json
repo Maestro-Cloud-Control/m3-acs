@@ -5,6 +5,10 @@
     "default_attributes": {
     },
     "override_attributes": {
+        "postgresql": {
+            "data_device": "/dev/sdb",
+            "wal_device": "/dev/sdc"
+        }
     },
     "chef_type": "role",
     "run_list": [
@@ -13,5 +17,3 @@
     "env_run_lists": {
     }
 }
-  
-  

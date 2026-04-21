@@ -40,6 +40,11 @@ if node['metadata']['minio_cluster']['node_id'].match?(/\A\d+\z/)
   if node['metadata']['minio_cluster']['enable_backup'] == 'true'
     node.normal['backup']['server_name'] = node['metadata']['minio_cluster']['backup_server']
     node.normal['backup']['role'] = 'minio_cluster'
+    if node['metadata']['minio_cluster']['hostname'] && node['metadata']['minio_cluster']['domain']
+      node.normal['backup']['fqdn'] = "#{node['metadata']['minio_cluster']['hostname']}.#{node['metadata']['minio_cluster']['domain']}"
+    else
+      node.normal['backup']['fqdn'] = node['ipaddress']
+    end
     include_recipe 'bareos_server::install_client'
   end
 

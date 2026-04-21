@@ -1,5 +1,6 @@
 Job {
-  Name = "<%= @role_name %>-<%= @client_id %>-restore"
-  Client = <%= @client_id %>
+  Name = "<%= @role_name %>-<%= @client_name %>-restore"
+  Client = "<%= @client_name %>"
   JobDefs = "<%= @role_name %>-restore-defs"
+  Where = /tmp/bareos/
 }

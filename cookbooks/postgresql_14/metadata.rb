@@ -1,10 +1,10 @@
 name 'postgresql_14'
 maintainer 'The Authors'
 maintainer_email 'you@example.com'
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures PostgreSQL 14'
 long_description 'Installs/Configures PostgreSQL 14'
-version '0.4.1'
+version '1.0.0'
 chef_version '>= 16.0'
 
 depends 'eporch2'

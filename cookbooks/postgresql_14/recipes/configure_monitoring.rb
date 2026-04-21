@@ -7,6 +7,10 @@ include_recipe 'elastic_stack_cluster::install_repos'
 include_recipe 'elastic_stack_cluster::install_filebeat'
 include_recipe 'elastic_stack_cluster::install_metricbeat'
 include_recipe 'elastic_stack_cluster::install_auditbeat'
+include_recipe 'elastic_stack_cluster::install_heartbeat'
+
+hostname = node['metadata']['postgresql']['hostname']
+domain = node['metadata']['postgresql']['domain']
 
 # Configure Filebeat for PostgreSQL logs
 template '/etc/filebeat/modules.d/postgresql.yml' do
@@ -78,4 +82,21 @@ template '/etc/metricbeat/modules.d/postgresql.yml' do
     postgres_password: lazy { node['monitoring']['metricbeat_db_password'] }
   )
   notifies :restart, 'service[metricbeat]', :delayed
+end
+
+# Configure Heartbeat TCP check for PostgreSQL port 5432
+template '/etc/heartbeat/monitors.d/postgresql.yml' do
+  source 'monitors/heartbeat/tcp.yml.erb'
+  cookbook 'elastic_stack_cluster'
+  owner 'root'
+  group 'root'
+  mode '0600'
+  sensitive true
+  variables(
+    monitor_id: "postgresql-check-#{hostname}",
+    monitor_name: "PostgreSQL Check #{hostname}",
+    hosts: ["#{hostname}.#{domain}:5432"],
+    schedule: '@every 10s'
+  )
+  notifies :restart, 'service[heartbeat-elastic]', :delayed
 end

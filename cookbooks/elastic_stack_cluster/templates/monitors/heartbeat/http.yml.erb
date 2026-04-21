@@ -33,6 +33,25 @@
   ssl.verification_mode: none
 <% end -%>
 
+<% # Merge explicit headers and auto-inject Authorization bearer when @bearer_token is set
+   _req_headers = {}
+   _req_headers.merge!(@check_request_headers) if defined?(@check_request_headers) && @check_request_headers
+   _req_headers['Authorization'] = "Bearer #{@bearer_token}" if defined?(@bearer_token) && @bearer_token
+   _has_request = (defined?(@check_request_method) && @check_request_method) || !_req_headers.empty?
+-%>
+<% if _has_request -%>
+  check.request:
+<% if defined?(@check_request_method) && @check_request_method -%>
+    method: "<%= @check_request_method %>"
+<% end -%>
+<% unless _req_headers.empty? -%>
+    headers:
+<% _req_headers.each do |k, v| -%>
+      '<%= k %>': '<%= v %>'
+<% end -%>
+<% end -%>
+<% end -%>
+
 <% if defined?(@username) && @username -%>
   # HTTP Basic Authentication
   username: "<%= @username %>"

@@ -6,8 +6,8 @@
     },
     "override_attributes": {
         "postgresql": {
-            "data_device_name": "/dev/sdb",
-            "wal_device_name": "/dev/sdc"
+            "data_device": "/dev/sdb",
+            "wal_device": "/dev/sdc"
         }
     },
     "chef_type": "role",

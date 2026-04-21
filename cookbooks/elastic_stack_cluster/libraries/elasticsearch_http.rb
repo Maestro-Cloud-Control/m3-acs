@@ -7,14 +7,14 @@ module ElasticsearchHTTP
     require 'openssl'
     
     http_ssl_enabled = node['metadata']['elastic_stack_cluster']['configure_ssl'] == 'true'
+    hostname = node['metadata']['elastic_stack_cluster']['hostname']
     domain = node['metadata']['elastic_stack_cluster']['domain']
-    node_number = node['metadata']['elastic_stack_cluster']['node_number']
     
     port ||= node['elastic_stack_cluster']['port']
     
     # Use DNS hostname for SSL certificate validation
     if hostname.nil?
-      hostname = http_ssl_enabled ? "es#{node_number}.#{domain}" : node['ipaddress']
+      hostname = http_ssl_enabled ? "#{hostname}.#{domain}" : node['ipaddress']
     end
     
     http = Net::HTTP.new(hostname, port)
@@ -53,12 +53,13 @@ module ElasticsearchHTTP
   # Build full URL for elasticsearch-reset-password command
   def self.build_url(node)
     http_ssl_enabled = node['metadata']['elastic_stack_cluster']['configure_ssl'] == 'true'
+    hostname = node['metadata']['elastic_stack_cluster']['hostname']
     domain = node['metadata']['elastic_stack_cluster']['domain']
-    node_number = node['metadata']['elastic_stack_cluster']['node_number']
+    node_id = node['metadata']['elastic_stack_cluster']['node_id']
     port = node['elastic_stack_cluster']['port']
     
     protocol = http_ssl_enabled ? 'https' : 'http'
-    hostname = "es#{node_number}.#{domain}"
+    hostname = "#{hostname}.#{domain}"
     
     "#{protocol}://#{hostname}:#{port}"
   end

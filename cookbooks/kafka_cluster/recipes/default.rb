@@ -9,6 +9,26 @@ eporch2_meta_data 'kafka' do
   action :nothing
 end.run_action(:update)
 
+unique_id = node['metadata']['kafka_node']['unique_id']
+role_name = 'kafka_node'
+cluster_size = node['metadata']['kafka_node']['cluster_size'].to_i
+
+cluster_data 'wait_for_kafka_nodes' do
+  query "roles:#{role_name} AND metadata_kafka_node_unique_id:#{unique_id}"
+  chef_role role_name
+  minimum_nodes cluster_size
+  wait_for_nodes true
+  action :wait
+end
+
+cluster_data 'discover_kafka_nodes' do
+  query "roles:#{role_name} AND metadata_kafka_node_unique_id:#{unique_id}"
+  chef_role role_name
+  output_attribute 'kafka_cluster_nodes'
+  update_hosts true
+  action :update
+end
+
 node.save
 case node['platform_family']
 when 'rhel', 'fedora', 'amazon'
@@ -55,4 +75,15 @@ end
 
 if node['metadata']['kafka_node']['enable_monitoring'] == 'true'
   include_recipe 'kafka_cluster::configure_monitoring'
+end
+
+if node['metadata']['kafka_node']['enable_backup'] == 'true'
+  node.normal['backup']['server_name'] = node['metadata']['kafka_node']['backup_server']
+  node.normal['backup']['role'] = 'kafka'
+  if node['metadata']['kafka_node']['hostname'] && node['metadata']['kafka_node']['domain']
+    node.normal['backup']['fqdn'] = "#{node['metadata']['kafka_node']['hostname']}.#{node['metadata']['kafka_node']['domain']}"
+  else
+    node.normal['backup']['fqdn'] = node['ipaddress']
+  end
+  include_recipe 'bareos_server::install_client'
 end

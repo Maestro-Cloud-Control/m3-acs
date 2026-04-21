@@ -1,7 +1,7 @@
 name             'chef_epc'
 maintainer       ''
 maintainer_email ''
-license          'All Rights Reserved'
+license 'Apache 2.0'
 description      'Installs/Configures chef_epc'
 version          '0.3.1'
 chef_version     '>= 14.0'

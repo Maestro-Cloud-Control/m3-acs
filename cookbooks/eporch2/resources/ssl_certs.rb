@@ -6,6 +6,7 @@ property :output_dir, String, required: true, description: 'Directory to store C
 property :ca_dir, String, description: 'Directory where CA certificate and key are located (defaults to output_dir)'
 property :cluster, [true, false], default: false, description: 'Whether this is a cluster setup'
 property :node_id, String, default: '1', description: 'Node ID in the cluster (1 = leader/CA generator)'
+property :ca_node_id, String, default: '1', description: 'Node ID that should generate/store the CA in cluster mode'
 property :unique_id, String, description: 'Unique identifier for the cluster (for Chef search, required for cluster mode)'
 property :role_name, String, description: 'Chef role name for searching cluster nodes (required for cluster mode)'
 property :key_size, Integer, default: 4096, description: 'RSA key size for CA'
@@ -49,7 +50,7 @@ action :create_ca do
     action :create
   end
 
-  if !new_resource.cluster || new_resource.node_id == '1'
+  if !new_resource.cluster || new_resource.node_id == new_resource.ca_node_id
     # Generate CA certificate on standalone or cluster node 1
     ruby_block "Generate CA certificate: #{new_resource.ca_name}" do
       block do
@@ -105,7 +106,7 @@ action :create_ca do
           Chef::Log.info("CA certificate stored in node attributes for cluster sharing")
         end
       end
-      not_if { ::File.exist?("#{new_resource.output_dir}/ca.crt") && ::File.exist?("#{new_resource.output_dir}/ca.key") }
+      not_if { ::File.exist?("#{new_resource.output_dir}/#{new_resource.ca_cert_filename}") && ::File.exist?("#{new_resource.output_dir}/#{new_resource.ca_key_filename}") }
     end
   else
     # Retrieve CA from node 1 in cluster
@@ -125,7 +126,7 @@ action :create_ca do
           iteration += 1
           search_result = query.search(
             :node, 
-            "roles:#{new_resource.role_name} AND shared_ca_ready:true AND metadata_#{new_resource.role_name}_unique_id:#{new_resource.unique_id} AND metadata_#{new_resource.role_name}_node_id:1"
+            "roles:#{new_resource.role_name} AND shared_ca_ready:true AND metadata_#{new_resource.role_name}_unique_id:#{new_resource.unique_id} AND metadata_#{new_resource.role_name}_node_id:#{new_resource.ca_node_id}"
           )
           
           Chef::Log.info("Iteration #{iteration}/#{max_iterations}: Searching for CA from node 1")

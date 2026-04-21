@@ -15,6 +15,11 @@ include_recipe 'vault::ssl'
 if node['metadata']['vault']['enable_backup'] == 'true'
   node.normal['backup']['server_name'] = node['metadata']['vault']['backup_server']
   node.normal['backup']['role'] = 'vault'
+  if node['metadata']['vault']['hostname'] && node['metadata']['vault']['domain']
+    node.normal['backup']['fqdn'] = "#{node['metadata']['vault']['hostname']}.#{node['metadata']['vault']['domain']}"
+  else
+    node.normal['backup']['fqdn'] = node['ipaddress']
+  end
   include_recipe 'bareos_server::install_client'
 end
 

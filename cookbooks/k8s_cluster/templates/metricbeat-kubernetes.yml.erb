@@ -1,0 +1,86 @@
+metricbeat.modules:
+# Node metrics, from kubelet:
+- module: kubernetes
+  metricsets:
+    - container
+    - node
+    - pod
+    - system
+    - volume
+  period: 10s
+  enabled: true
+  hosts: ["https://localhost:10250"]
+  bearer_token_file: /var/lib/rancher/rke2/metricbeat-token
+  ssl.certificate_authorities:
+    - /var/lib/rancher/rke2/agent/server-ca.crt
+  add_metadata: true
+  use_kubeadm: true
+
+# # State metrics from kube-state-metrics service:
+# - module: kubernetes
+#   enabled: true
+#   metricsets:
+#     - state_node
+#     - state_daemonset
+#     - state_deployment
+#     - state_replicaset
+#     - state_statefulset
+#     - state_pod
+#     - state_container
+#     - state_job
+#     - state_cronjob
+#     - state_resourcequota
+#     - state_service
+#     - state_persistentvolume
+#     - state_persistentvolumeclaim
+#     - state_storageclass
+#   hosts: ["kube-state-metrics:8080"]
+#   add_metadata: true
+#   use_kubeadm: true
+
+# # Kubernetes Events
+# - module: kubernetes
+#   enabled: true
+#   metricsets:
+#     - event
+#   period: 10s
+#   use_kubeadm: true
+
+# Kubernetes API server
+- module: kubernetes
+  enabled: true
+  metricsets:
+    - apiserver
+  hosts: ["https://localhost:6443"]
+  bearer_token_file: /var/lib/rancher/rke2/metricbeat-token
+  ssl.certificate_authorities:
+    - /var/lib/rancher/rke2/agent/server-ca.crt
+  period: 10s
+  use_kubeadm: true
+
+# # Kubernetes proxy server
+# - module: kubernetes
+#   enabled: true
+#   metricsets:
+#     - proxy
+#   hosts: ["localhost:10249"]
+#   period: 10s
+#   use_kubeadm: true
+
+# # Kubernetes controller manager
+# - module: kubernetes
+#   enabled: true
+#   metricsets:
+#     - controllermanager
+#   hosts: ["http://localhost:10252"]
+#   period: 10s
+#   use_kubeadm: true
+
+# # Kubernetes scheduler
+# - module: kubernetes
+#   enabled: true
+#   metricsets:
+#     - scheduler
+#   hosts: ["localhost:10251"]
+#   period: 10s
+#   use_kubeadm: true

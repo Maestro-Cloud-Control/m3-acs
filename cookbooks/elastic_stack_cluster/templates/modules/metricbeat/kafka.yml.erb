@@ -7,7 +7,7 @@
 <% @protocol_metricsets.each do |metricset| -%>
     - <%= metricset %>
 <% end -%>
-  period: <%= @period || '10s' %>
+  period: 20s # <%= @period || '10s' %>
   hosts: <%= @protocol_hosts.inspect %>
 
   client_id: metricbeat

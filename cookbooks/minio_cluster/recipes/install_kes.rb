@@ -95,7 +95,7 @@ bash 'generate_minio_kes_client_certs' do
     grep "API key:" /tmp/minio-client-identity -C 2 | tail -n1 | awk '{print $1}' > #{node['minio_cluster']['kes_client']['api_key_file_path']}
     
     # Extract identity and save to node file
-    /usr/local/bin/kes identity of #{node['minio_cluster']['kes_client']['crt_path']} | tail -n 1 | awk '{print $1}' > /tmp/minio_identity.txt
+    /usr/local/bin/kes identity of #{node['minio_cluster']['kes_client']['crt_path']} | tail -n 1 | awk '{print $1}' > /etc/kes/minio_identity.txt
     
     # Copy KES server cert for MinIO client
     cp #{node['minio_cluster']['kes']['server_crt_path']} #{node['minio_cluster']['kes_client']['server_tls_path']}
@@ -114,8 +114,8 @@ end
 # Read MinIO identity for KES config
 ruby_block 'read_minio_identity' do
   block do
-    if ::File.exist?('/tmp/minio_identity.txt')
-      minio_identity = ::File.read('/tmp/minio_identity.txt').strip
+    if ::File.exist?('/etc/kes/minio_identity.txt')
+      minio_identity = ::File.read('/etc/kes/minio_identity.txt').strip
       node.run_state['minio_identity'] = minio_identity
     end
   end

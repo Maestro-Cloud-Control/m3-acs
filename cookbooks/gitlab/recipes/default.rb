@@ -14,6 +14,11 @@ include_recipe 'gitlab::install_server'
 if node['metadata']['gitlab']['enable_backup'] == 'true'
   node.normal['backup']['server_name'] = node['metadata']['gitlab']['backup_server']
   node.normal['backup']['role'] = 'gitlab'
+  if node['metadata']['gitlab']['hostname'] && node['metadata']['gitlab']['domain']
+    node.normal['backup']['fqdn'] = "#{node['metadata']['gitlab']['hostname']}.#{node['metadata']['gitlab']['domain']}"
+  else
+    node.normal['backup']['fqdn'] = node['ipaddress']
+  end
   include_recipe 'bareos_server::install_client'
 end
 

@@ -45,6 +45,16 @@ execute 'github-exec-script' do
   action :run
 end
 
+# Re-import GitLab GPG key after repo setup to handle key rotations
+# This fixes "Bad GPG signature" errors when GitLab rotates their signing key
+if node['platform_family'] == 'rhel'
+  execute 'refresh gitlab repo gpg key' do
+    command 'rpm --import https://packages.gitlab.com/gpg.key'
+    live_stream false
+    action :run
+  end
+end
+
 case node['platform_family']
 when 'debian', 'ubuntu'
   execute 'ufw allow ports' do
@@ -63,6 +73,7 @@ when 'debian', 'ubuntu'
     environment ({ 'GITLAB_ROOT_PASSWORD' => node['metadata']['gitlab']['admin_password'] })
     live_stream true
     action :run
+    not_if { ::Dir.exist?('/etc/gitlab') }
   end
 when 'rhel'
   execute 'ufw allow ports' do
@@ -81,6 +92,7 @@ when 'rhel'
     environment ({ 'GITLAB_ROOT_PASSWORD' => node['metadata']['gitlab']['admin_password'] })
     live_stream true
     action :run
+    not_if { ::Dir.exist?('/etc/gitlab') }
   end
 else
   log 'This OS is not supported by this recipe.' do
@@ -125,7 +137,7 @@ if configure_ssl
 
     # Retrieve GitLab SSL certificate from Vault KV
     vault_certificates service_dns do
-      certificate_type 'letsencrypt'
+      certificate_type 'external'
       pki_server_uri lazy { node.run_state['vault_pki_url'] }
       access_token lazy { node.run_state['vault_pki_token'] }
       kv_secret_path "*.#{domain}"

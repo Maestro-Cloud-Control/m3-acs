@@ -21,8 +21,10 @@ tls-protocols "<%= @tls_protocols %>"
 tls-ciphers "<%= @tls_ciphers %>"
 tls-auth-clients no
 tls-replication yes
-sentinel resolve-hostnames yes
 <% end %>
+
+# DNS resolution
+announce-hostnames yes
 
 # Logging
 loglevel notice
@@ -35,12 +37,14 @@ dir "/var/lib/redis"
 user default on nopass sanitize-payload ~* &* +@all
 
 # Sentinel monitoring configuration
-sentinel monitor <%= @master_name %> <%= @master_ip %> <%= @master_port %> <%= @quorum %>
+sentinel resolve-hostnames yes
+sentinel monitor <%= @master_name %> <%= @master_host %> <%= @master_port %> <%= @quorum %>
 <% if @auth_pass %>
 sentinel auth-pass <%= @master_name %> <%= @auth_pass %>
 <% end %>
 sentinel down-after-milliseconds <%= @master_name %> <%= @down_after_milliseconds %>
 sentinel failover-timeout <%= @master_name %> <%= @failover_timeout %>
+sentinel announce-ip <%= @announce_ip %>
 
 # Network settings
 tcp-keepalive 60

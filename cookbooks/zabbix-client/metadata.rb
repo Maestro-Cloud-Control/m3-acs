@@ -1,7 +1,7 @@
 name 'zabbix-client'
 maintainer ''
 maintainer_email ''
-license 'All rights reserved'
+license 'Apache 2.0'
 description 'Installs/Configures zabbix-client'
 long_description 'Installs/Configures zabbix-client'
 version '0.4.2'

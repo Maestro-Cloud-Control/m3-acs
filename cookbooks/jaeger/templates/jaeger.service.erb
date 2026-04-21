@@ -8,6 +8,7 @@ Type=exec
 User=<%= @user %>
 Group=<%= @group %>
 WorkingDirectory=<%= @data_dir %>
+Environment=OTEL_TRACES_EXPORTER=none
 ExecStart=<%= @install_dir %>/jaeger \
   --config /etc/jaeger/jaeger.yaml
 ExecReload=/bin/kill -HUP $MAINPID

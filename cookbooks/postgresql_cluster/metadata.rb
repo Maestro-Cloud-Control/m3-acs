@@ -1,7 +1,7 @@
 name 'postgresql_cluster'
 maintainer 'The Authors'
 maintainer_email 'you@example.com'
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures PostgreSQL 14 cluster with master and replicas'
 long_description 'Installs/Configures PostgreSQL 14 cluster with master and replicas using streaming replication. Supports both Debian/Ubuntu (via postgresql cookbook) and RHEL/CentOS (via native packages).'
 version '0.4.0'

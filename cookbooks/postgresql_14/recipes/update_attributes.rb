@@ -11,11 +11,11 @@ when 'debian', 'ubuntu'
   node.override['postgresql']['pid_path'] = "/run/postgresql/#{version}-main.pid"
 when 'rhel', 'fedora'
   node.override['postgresql']['pgsql_dir'] = '/var/lib/pgsql'
-  node.override['postgresql']['data_dir'] = '/var/lib/pgsql/data'
-  node.override['postgresql']['conf_dir'] = '/var/lib/pgsql/data'
-  node.override['postgresql']['service_name'] = 'postgresql'
-  node.override['postgresql']['bin_dir'] = '/usr/bin'
-  node.override['postgresql']['pid_path'] = '/var/lib/pgsql/data/postmaster.pid'
+  node.override['postgresql']['data_dir'] = "/var/lib/pgsql/#{version}/data"
+  node.override['postgresql']['conf_dir'] = "/var/lib/pgsql/#{version}/data"
+  node.override['postgresql']['service_name'] = "postgresql-#{version}"
+  node.override['postgresql']['bin_dir'] = "/usr/pgsql-#{version}/bin"
+  node.override['postgresql']['pid_path'] = "/var/lib/pgsql/#{version}/data/postmaster.pid"
 
   case node['platform_version'].split('.').first
   when "8"

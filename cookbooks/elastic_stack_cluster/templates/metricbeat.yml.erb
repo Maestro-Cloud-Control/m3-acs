@@ -59,6 +59,10 @@ processors:
       target: host
       fields:
         name: "<%= @beat_name %>"
+  - drop_event:
+      when:
+        regexp:
+          system.filesystem.mount_point: '^/snap.*'
 
 #================================ Logging ======================================
 logging.level: info

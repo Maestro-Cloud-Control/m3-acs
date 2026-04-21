@@ -1,7 +1,7 @@
 name             'proxy'
 maintainer       ''
 maintainer_email ''
-license          'All Rights Reserved'
+license 'Apache 2.0'
 description      'Installs/Configures proxy'
 version          '0.4.0'
 chef_version     '>= 14.0'

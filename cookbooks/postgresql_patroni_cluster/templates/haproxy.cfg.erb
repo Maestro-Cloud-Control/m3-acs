@@ -13,6 +13,7 @@ global
     # SSL/TLS configuration
     ssl-default-bind-ciphers ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-AES128-SHA256:ECDHE-RSA-AES256-SHA384
     ssl-default-bind-options ssl-min-ver TLSv1.2 no-tls-tickets
+    tune.ssl.default-dh-param 2048
 <% end %>
 
 defaults
@@ -47,20 +48,15 @@ frontend psql_front
 # PostgreSQL Backend
 backend psql_back
     mode tcp
-<% if @configure_ssl %>
-    option httpchk
-    http-check send meth GET uri /master
-    http-check expect status 200
-<% else %>
     option httpchk GET /master
     http-check expect status 200
-<% end %>
     default-server inter <%= node['haproxy']['backend']['check_interval'] %> fall 3 rise 2 on-marked-down shutdown-sessions
-<% @pg_nodes.each do |node_info| %>
+<% @pg_nodes.each do |fqdn| %>
+<% hostname = fqdn.split('.').first %>
 <% if @configure_ssl %>
-    server <%= node_info['node_id'] %> <%= node_info['dns_name'] %>:<%= @postgresql_port %> check port <%= node['haproxy']['backend']['check_port'] %> check-ssl verify required ca-file <%= @certs_dir %>/rootCA.crt
+    server <%= hostname %> <%= fqdn %>:<%= @postgresql_port %> check port 8008 check-ssl verify none ca-file <%= @certs_dir %>/ca.crt
 <% else %>
-    server <%= node_info['node_id'] %> <%= node_info['dns_name'] %>:<%= @postgresql_port %> check port <%= node['haproxy']['backend']['check_port'] %>
+    server <%= hostname %> <%= fqdn %>:<%= @postgresql_port %> check port 8008
 <% end %>
 <% end %>
 
@@ -73,20 +69,15 @@ frontend psql_replicas_front
 # PostgreSQL Replicas Backend (Read-only)
 backend psql_replicas_back
     mode tcp
-<% if @configure_ssl %>
-    option httpchk
-    http-check send meth GET uri /replica
-    http-check expect status 200
-<% else %>
     option httpchk GET /replica
     http-check expect status 200
-<% end %>
     balance roundrobin
     default-server inter <%= node['haproxy']['backend']['check_interval'] %> fall 3 rise 2
-<% @pg_nodes.each do |node_info| %>
+<% @pg_nodes.each do |fqdn| %>
+<% hostname = fqdn.split('.').first %>
 <% if @configure_ssl %>
-    server <%= node_info['node_id'] %> <%= node_info['dns_name'] %>:<%= @postgresql_port %> check port <%= node['haproxy']['backend']['check_port'] %> check-ssl verify required ca-file <%= @certs_dir %>/rootCA.crt
+    server <%= hostname %> <%= fqdn %>:<%= @postgresql_port %> check port 8008 check-ssl verify none ca-file <%= @certs_dir %>/ca.crt
 <% else %>
-    server <%= node_info['node_id'] %> <%= node_info['dns_name'] %>:<%= @postgresql_port %> check port <%= node['haproxy']['backend']['check_port'] %>
+    server <%= hostname %> <%= fqdn %>:<%= @postgresql_port %> check port 8008
 <% end %>
 <% end %>

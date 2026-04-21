@@ -1,9 +1,9 @@
 name 'kafka_cluster'
 maintainer 'The Authors'
 maintainer_email 'you@example.com'
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures kafka-install'
-version '0.4.5'
+version '1.0.0'
 chef_version '>= 16.0'
 
 # The `issues_url` points to the location where issues for this cookbook are
@@ -20,3 +20,4 @@ chef_version '>= 16.0'
 
 depends 'eporch2'
 depends 'elastic_stack_cluster'
+depends 'bareos_server'

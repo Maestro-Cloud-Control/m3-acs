@@ -1,0 +1,14 @@
+[Unit]
+Description=Kiali Service Mesh Console
+After=network.target
+
+[Service]
+Type=simple
+User=<%= @user %>
+WorkingDirectory=/home/<%= @user %>
+ExecStart=/usr/local/bin/kiali run --config <%= @config %>
+Restart=on-failure
+Environment=KUBECONFIG=<%= @kubeconfig %>
+
+[Install]
+WantedBy=multi-user.target

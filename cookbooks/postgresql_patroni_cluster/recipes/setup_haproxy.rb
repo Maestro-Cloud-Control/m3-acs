@@ -5,119 +5,27 @@
 # Installs and configures HAProxy for PostgreSQL load balancing
 #
 
-# Install HAProxy
-case node['platform_family']
-when 'debian', 'ubuntu'
-  package 'haproxy' do
-    action :install
-  end
-when 'rhel', 'fedora'
-  package 'haproxy' do
-    action :install
-  end
-end
-
 # Get cluster configuration from metadata
 unique_id = node['metadata']['postgresql_patroni_cluster']['unique_id']
+node_id = node['metadata']['postgresql_patroni_cluster']['node_id']
+hostname = node['metadata']['postgresql_patroni_cluster']['hostname']
 domain = node['metadata']['postgresql_patroni_cluster']['domain']
 configure_ssl = node['metadata']['postgresql_patroni_cluster']['configure_ssl'] == 'true'
-postgresql_port = node['metadata']['postgresql_patroni_cluster']['postgresql_port'] || '5432'
-node_id = node['metadata']['postgresql_patroni_cluster']['node_id']
+use_pki_cert = node['metadata']['postgresql_patroni_cluster']['use_pki_cert'] == 'true'
+vault_service_name = node['metadata']['postgresql_patroni_cluster']['vault_service_name']
 
-cluster_info = wait_for_patroni_cluster_nodes(unique_id, domain)
-store_patroni_cluster_info(cluster_info)
-
-execute 'Add patroni cluster hosts' do
-  command lazy {
-    hosts_entries = build_patroni_hosts_entries(cluster_info)
-    "echo '# PostgreSQL Patroni Cluster nodes' >> /etc/hosts && echo '#{hosts_entries}' >> /etc/hosts"
-  }
-  not_if { ::File.read('/etc/hosts').include?('PostgreSQL Patroni Cluster nodes') }
-  action :run
+package 'haproxy' do
+  action :install
 end
-
-# Setup SSL certificates if enabled
-if configure_ssl
-  directory node['haproxy']['certs_dir'] do
-    owner node['haproxy']['user']
-    group node['haproxy']['group']
-    mode '0755'
-    recursive true
-    action :create
-  end
-
-  # Wait for certificate generation on etcd node and retrieve certificates
-  ruby_block 'Wait for certificate generation on etcd node...' do
-    block do
-      require 'chef/search/query'
-      query = Chef::Search::Query.new
-      tries = 0
-      cert_ready = nil
-      until cert_ready == 'true' || tries >= 60
-        search_result = query.search(:node, "metadata_postgresql_patroni_cluster_unique_id:#{unique_id} AND metadata_postgresql_patroni_cluster_node_id:etcd AND shared_cert_ready:true")
-        unless search_result.first.empty?
-          cert_ready = search_result.first.first['shared']['cert_ready']
-        end
-        Chef::Log.info("Waiting for certificate generation on etcd node... #{cert_ready}")
-        sleep 10
-        tries += 1
-      end
-
-      if cert_ready != 'true'
-        raise 'Certificate generation on etcd node timed out.'
-      end
-      
-      Chef::Log.info("Certificate generation completed. Retrieving certificates from etcd node...")
-      etcd_node = search_result.first.first
-      node.normal['shared'] ||= {}
-      node.normal['shared']['root_ca_crt'] = etcd_node['shared']['root_ca_crt']
-      node.normal['shared']['haproxy_pem'] = etcd_node['shared']['haproxy_pem']
-      node.normal['shared']['client_key'] = etcd_node['shared']['client_key']
-      node.normal['shared']['client_crt'] = etcd_node['shared']['client_crt']
-      node.save
-    end
-    action :run
-  end
-
-  # Create certificate files from shared attributes
-  file "#{node['haproxy']['certs_dir']}/rootCA.crt" do
-    content lazy { node['shared']['root_ca_crt'] }
-    owner node['haproxy']['user']
-    group node['haproxy']['group']
-    mode '0644'
-    action :create
-  end
-
-  file "#{node['haproxy']['certs_dir']}/haproxy.pem" do
-    content lazy { node['shared']['haproxy_pem'] }
-    owner node['haproxy']['user']
-    group node['haproxy']['group']
-    mode '0600'
-    action :create
-  end
-
-  file "#{node['haproxy']['certs_dir']}/client.key" do
-    content lazy { node['shared']['client_key'] }
-    owner node['haproxy']['user']
-    group node['haproxy']['group']
-    mode '0600'
-    action :create
-  end
-
-  file "#{node['haproxy']['certs_dir']}/client.crt" do
-    content lazy { node['shared']['client_crt'] }
-    owner node['haproxy']['user']
-    group node['haproxy']['group']
-    mode '0644'
-    action :create
-  end
-
-  Chef::Log.info("SSL certificates retrieved and configured for HAProxy")
-end
-
-pg_nodes = cluster_info['psql_nodes']
 
 directory '/run/haproxy' do
+  owner node['haproxy']['user']
+  group node['haproxy']['group']
+  mode '0700'
+  action :create
+end
+
+directory node['haproxy']['certs_dir'] do
   owner node['haproxy']['user']
   group node['haproxy']['group']
   mode '0700'
@@ -149,6 +57,111 @@ ruby_block 'generate_stats_password' do
   action :run
 end
 
+# Populate PostgreSQL nodes FQDN list from cluster_data resource
+ruby_block 'populate_pgsql_cluster_data' do
+  block do
+    cluster_nodes = node.run_state['ppc_cluster_nodes']
+    Chef::Log.info("DEBUG: cluster_nodes = #{cluster_nodes.inspect}")
+
+    pg_nodes = cluster_nodes.select { |n| n['node_id'] =~ /psql/i }.map do |n|
+      node_hostname = n['hostname']
+      node_domain = n['domain']
+      "#{node_hostname}.#{node_domain}"
+    end
+
+    node.run_state['pg_nodes'] = pg_nodes.sort()
+    Chef::Log.info("PostgreSQL cluster nodes: #{pg_nodes.inspect}")
+  end
+  action :run
+end
+
+if configure_ssl
+  if use_pki_cert
+    # Use Vault PKI for certificates
+    ruby_block 'Retrieve Vault PKI credentials for PPC' do
+      block do
+        extend Eporch2::Helpers
+        vault_details = find_vault_pki_service(vault_service_name)
+        node.run_state['vault_pki_token'] = vault_details[:token]
+        node.run_state['vault_pki_url'] = vault_details[:url]
+        Chef::Log.info("Using Vault PKI server at #{vault_details[:url]}")
+      end
+      action :run
+    end
+
+    # Retrieve etcd mTLS certificate from Vault PKI
+    vault_certificates "#{hostname}.#{domain}" do
+      certificate_type 'mtls'
+      fqdn "#{hostname}.#{domain}"
+      alt_names ["#{hostname}.#{domain}"]
+      pki_server_uri lazy { node.run_state['vault_pki_url'] }
+      access_token lazy { node.run_state['vault_pki_token'] }
+      output_dir node['haproxy']['certs_dir']
+      cert_filename 'server.crt'
+      key_filename 'server.key'
+      ca_filename 'ca.crt'
+      owner node['haproxy']['user']
+      group node['haproxy']['group']
+      mode '0600'
+      action :create
+    end
+  else
+    # Use ssl_certs resource for self-signed certificates
+    ssl_certs 'ppc_cluster_ca' do
+      ca_name 'PostgreSQL Patroni Cluster Root CA'
+      output_dir node['haproxy']['certs_dir']
+      cluster true
+      ca_node_id "etcd1"
+      node_id node_id
+      unique_id unique_id
+      role_name 'postgresql_patroni_cluster'
+      key_size 4096
+      validity_days 3650
+      organization 'PostgreSQL Patroni Cluster'
+      ca_cert_filename 'ca.crt'
+      ca_key_filename 'ca.key'
+      owner node['haproxy']['user']
+      group node['haproxy']['group']
+      action :create_ca
+    end
+
+    # Generate Kafka server certificate with SANs
+    ssl_certs 'haproxy_server_cert' do
+      output_dir node['haproxy']['certs_dir']
+      ca_node_id "etcd1"
+      common_name "#{hostname}.#{domain}"
+      san_dns ["#{hostname}.#{domain}"]
+      san_ip []
+      cert_name 'server'
+      cert_validity_days 3650
+      owner node['haproxy']['user']
+      group node['haproxy']['group']
+      action :generate_cert
+    end
+  end
+end
+
+# Create combined PEM file for HAProxy client certificate
+if configure_ssl
+  ruby_block 'create_haproxy_client_pem' do
+    block do
+      cert_file = "#{node['haproxy']['certs_dir']}/server.crt"
+      key_file = "#{node['haproxy']['certs_dir']}/server.key"
+      pem_file = "#{node['haproxy']['certs_dir']}/server.pem"
+
+      if ::File.exist?(cert_file) && ::File.exist?(key_file)
+        pem_content = ::File.read(cert_file) + ::File.read(key_file)
+        ::File.write(pem_file, pem_content)
+        ::File.chmod(0600, pem_file)
+        Chef::Log.info("Created combined PEM file: #{pem_file}")
+      else
+        Chef::Log.warn("Certificate or key file not found for HAProxy")
+      end
+    end
+    action :run
+  end
+end
+
 # Generate HAProxy configuration
 template node['haproxy']['config_file'] do
   source 'haproxy.cfg.erb'
@@ -158,8 +171,8 @@ template node['haproxy']['config_file'] do
   variables(
     stats_password: lazy { node['haproxy']['stats_password'] },
     configure_ssl: configure_ssl,
-    postgresql_port: postgresql_port,
-    pg_nodes: pg_nodes,
+    postgresql_port: 5432,
+    pg_nodes: lazy { node.run_state['pg_nodes'] },
     certs_dir: node['haproxy']['certs_dir']
   )
   action :create

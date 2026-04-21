@@ -100,22 +100,6 @@ action :bootstrap do
     end
   end
 
-
-  # Update /etc/hosts with MongoDB cluster nodes if domain is not provided
-  file '/etc/hosts' do
-    content lazy {
-      hosts_content = ::File.read('/etc/hosts')
-      ip_list = node.run_state['new_hosts'] 
-      hosts_content = hosts_content.gsub(/^.*mongodb[123].*$/,'')
-      hosts_content + "\n# MongoDB cluster nodes\n" + ip_list + "\n"
-    }
-    owner 'root'
-    group 'root'
-    mode '0644'
-    action :create
-    not_if { ::File.read('/etc/hosts').include?('MongoDB cluster nodes') } 
-  end
-
   if new_resource.tls && new_resource.primary
     if use_pki_cert
       # Use Vault PKI for certificate management

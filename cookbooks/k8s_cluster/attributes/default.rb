@@ -1,0 +1,8 @@
+default['k8s_cluster']['config_dir'] = '/etc/rancher/rke2'
+default['k8s_cluster']['config_file'] = '/etc/rancher/rke2/config.yaml'
+default['k8s_cluster']['rke_service_name'] = 'rke-server'
+default['k8s_cluster']['cluster_cidr'] = '10.42.0.0/16'
+default['k8s_cluster']['service_cidr'] = '10.43.0.0/16'
+default['k8s_cluster']['rke2_version'] = 'v1.34.4+rke2r1'
+default['k8s_cluster']['mount_dir'] = '/mnt/data'
+default['k8s_cluster']['data_device'] = '/dev/nvme1n1'

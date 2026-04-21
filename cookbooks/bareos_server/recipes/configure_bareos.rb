@@ -155,7 +155,7 @@ if configure_ssl && use_pki_cert
 
   # Retrieve Bareos Let's Encrypt certificate from Vault KV
   vault_certificates "bareos.#{domain}" do
-    certificate_type 'letsencrypt'
+    certificate_type 'external'
     pki_server_uri lazy { node.run_state['vault_pki_url'] }
     access_token lazy { node.run_state['vault_pki_token'] }
     kv_secret_path "*.#{domain}"

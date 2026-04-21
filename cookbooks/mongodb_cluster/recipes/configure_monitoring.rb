@@ -63,6 +63,7 @@ execute 'create_monitoring_user' do
   retries 30
   retry_delay 10
   action :run
+  live_stream true
   only_if {node_id.to_i == 1 && ::File.exist?('/etc/cinc/.mongodb_initialized')}
   not_if { ::File.exist?('/etc/cinc/.mongodb_monitoring_user_created') }
 end

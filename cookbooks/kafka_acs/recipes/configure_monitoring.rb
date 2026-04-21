@@ -2,12 +2,34 @@
 node.normal['monitoring']['server_name'] = node['metadata']['kafka']['monitoring_server']
 node.force_override['monitoring']['service_agent_name'] = "kafka"
 node.normal['monitoring']['ssl_enabled'] = true
+
+hostname = node['metadata']['kafka']['hostname']
+domain = node['metadata']['kafka']['domain']
+
 node.save
 
 include_recipe 'elastic_stack_cluster::install_repos'
 include_recipe 'elastic_stack_cluster::install_filebeat'
 include_recipe 'elastic_stack_cluster::install_metricbeat'
 include_recipe 'elastic_stack_cluster::install_auditbeat'
+include_recipe 'elastic_stack_cluster::install_heartbeat'
+
+# Configure Heartbeat monitor for Kafka (local node)
+template '/etc/heartbeat/monitors.d/kafka-tcp.yml' do
+  source 'monitors/heartbeat/tcp.yml.erb'
+  cookbook 'elastic_stack_cluster'
+  owner 'root'
+  group 'root'
+  mode '0644'
+  variables(
+    monitor_id: "kafka-tcp-port",
+    monitor_name: "Kafka Port Check",
+    schedule: '@every 30s',
+    hosts: ["#{hostname}.#{domain}:9092"],
+    timeout: '5s'
+  )
+  notifies :restart, 'service[heartbeat-elastic]', :delayed
+end
 
 # Enable Kafka module for Filebeat
 execute 'enable filebeat kafka module' do
@@ -54,13 +76,13 @@ template '/etc/metricbeat/modules.d/kafka.yml' do
     protocol_metricsets: ['partition', 'consumergroup'],
     jolokia_metricsets: ['broker'],
     period: '10s',
-    protocol_hosts: ["kafka.#{node['metadata']['kafka']['domain']}:#{node['metadata']['kafka']['port']}"],
+    protocol_hosts: ["#{hostname}.#{domain}:9092"],
     jolokia_hosts: ['localhost:8778'],
     topics: [],
-    ssl_enabled: node['metadata']['kafka']['configure_ssl'] == 'true',
-    ssl_certificate_authorities: node['metadata']['kafka']['configure_ssl'] == 'true' ? ['/opt/kafka/ssl/kafka-ca.crt'] : nil,
-    ssl_certificate: node['metadata']['kafka']['configure_ssl'] == 'true' ? '/opt/kafka/ssl/kafka.crt' : nil,
-    ssl_key: node['metadata']['kafka']['configure_ssl'] == 'true' ? '/opt/kafka/ssl/kafka.key' : nil,
+    ssl_enabled: true,
+    ssl_certificate_authorities: ["#{node['kafka']['dir']}/ssl/kafka-ca.crt"],
+    ssl_certificate: "#{node['kafka']['dir']}/ssl/kafka.fullchain.crt",
+    ssl_key: "#{node['kafka']['dir']}/ssl/kafka.key",
     jolokia_ssl_certificate_authorities: nil,
     jolokia_ssl_certificate: nil,
     jolokia_ssl_key: nil

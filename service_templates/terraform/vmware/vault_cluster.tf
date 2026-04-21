@@ -24,7 +24,7 @@ resource "m3_instance" "vault_instance" {
   enable_chef = true
   key = var.key_name
   owner = var.m3_owner
-  chef_profile = "vault_cluster_pki"
+  chef_profile = "vault_cluster"
   additional_data = {
     groupIdentifier = var.instance_name
     unique_id = random_id.unique_id.hex

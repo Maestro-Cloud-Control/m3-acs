@@ -8,7 +8,7 @@
 hostname = node['metadata']['jaeger']['hostname']
 domain = node['metadata']['jaeger']['domain']
 configure_ssl = node['metadata']['jaeger']['configure_ssl'] == 'true'
-user_pki_cert = node['metadata']['jaeger']['use_pki_cert'] == 'true'
+use_pki_cert = node['metadata']['jaeger']['use_pki_cert'] == 'true'
 vault_service_name = node['metadata']['jaeger']['vault_service_name']
 
 case node['platform_family']
@@ -88,7 +88,7 @@ if node['metadata']['jaeger']['configure_ssl'] == 'true'
     action :create
   end
 
-  if user_pki_cert
+  if use_pki_cert
     ruby_block 'Retrieve Vault PKI credentials' do
       block do
         extend Eporch2::Helpers
@@ -102,7 +102,7 @@ if node['metadata']['jaeger']['configure_ssl'] == 'true'
 
     # Retrieve MinIO Let's Encrypt certificate from Vault KV
     vault_certificates "#{hostname}.#{domain}" do
-      certificate_type 'letsencrypt'
+      certificate_type 'external'
       pki_server_uri lazy { node.run_state['vault_pki_url'] }
       access_token lazy { node.run_state['vault_pki_token'] }
       kv_secret_path "*.#{domain}"
@@ -116,18 +116,32 @@ if node['metadata']['jaeger']['configure_ssl'] == 'true'
       action :create
     end
   else
-    server_name = node['metadata']['jaeger']['domain'].to_s.empty? ? node['metadata']['common']['fqdn'] : "#{node['metadata']['jaeger']['hostname']}.#{node['metadata']['jaeger']['domain']}"
-    execute 'generate_nginx_ssl_cert' do
-      command <<-EOH
-        openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-        -keyout #{node['jaeger']['ssl']['key_file']} \
-        -out #{node['jaeger']['ssl']['cert_file']} \
-        -subj "/C=US/ST=State/L=City/O=Organization/OU=OrgUnit/CN=#{server_name}"
-      EOH
-      creates node['jaeger']['ssl']['cert_file']
-      action :run
+    # Use ssl_certs resource for self-signed certificates
+    ssl_certs 'jaeger_ca' do
+      ca_name 'Jaeger Root CA'
+      output_dir node['jaeger']['ssl']['cert_dir']
+      cluster false
+      key_size 4096
+      validity_days 3650
+      organization 'Jaeger Server'
+      owner 'root'
+      group 'root'
+      action :create_ca
+    end
+
+    ssl_certs 'jaeger_server_cert' do
+      output_dir node['jaeger']['ssl']['cert_dir']
+      ca_dir node['jaeger']['ssl']['cert_dir']
+      common_name "#{hostname}.#{domain}"
+      san_dns [
+        "#{hostname}.#{domain}"
+      ]
+      cert_filename 'jaeger.crt'
+      key_filename 'jaeger.key'
+      cert_validity_days 3650
+      owner 'root'
+      group 'root'
+      action :generate_cert
     end
   end
-
-  
 end

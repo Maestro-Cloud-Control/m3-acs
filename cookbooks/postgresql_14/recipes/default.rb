@@ -18,9 +18,7 @@ log "is enable_backup: #{node['metadata']['postgresql']['enable_backup']}" do
   level :info
 end
 if node['metadata']['postgresql']['enable_backup'] == 'true'
-  node.normal['backup']['server_name'] = node['metadata']['postgresql']['backup_server']
-  node.normal['backup']['role'] = 'postgresql'
-  include_recipe 'bareos_server::install_client'
+  include_recipe 'postgresql_14::configure_backup'
 end
 
 if node['metadata']['postgresql']['enable_monitoring'] == 'true'

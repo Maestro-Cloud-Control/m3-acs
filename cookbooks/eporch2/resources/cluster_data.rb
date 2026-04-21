@@ -67,14 +67,16 @@ action :update do
           hostname = metadata['hostname'] || n['hostname'] || n['name']
           domain = metadata['domain'] || n['domain'] || ''
           role = metadata['role'] || new_resource.chef_role
+          node_id = metadata['node_id'] || ''
           
-          Chef::Log.debug("Node #{idx + 1}: hostname=#{hostname}, domain=#{domain}, ip=#{n['ipaddress']}")
+          Chef::Log.debug("Node #{idx + 1}: hostname=#{hostname}, domain=#{domain}, ip=#{n['ipaddress']}, node_id=#{n['node_id']}")
           
           node_info = {
             'hostname'  => hostname,
             'domain'    => domain,
             'fqdn'      => domain.empty? ? hostname : "#{hostname}.#{domain}",
             'role'      => role,
+            'node_id'   => node_id,
             'ipaddress' => n['ipaddress']
           }
           nodes_map << node_info

@@ -4,3 +4,4 @@ metadata
 cookbook 'corretto-java', path: '../corretto-java'
 cookbook 'eporch2', path: '../eporch2'
 cookbook 'elastic_stack_cluster', path: '../elastic_stack_cluster'
+cookbook 'bareos_server', path: '../bareos_server'

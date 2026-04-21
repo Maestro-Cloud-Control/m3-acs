@@ -1,7 +1,7 @@
 name 'development_kit'
 maintainer ''
 maintainer_email ''
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures development kit'
 long_description 'Installs/Configures development kit'
 version '0.1.0'

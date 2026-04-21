@@ -11,7 +11,8 @@
   },
   "chef_type": "role",
   "run_list": [
-    "recipe[elastic_stack_cluster::default]"
+    "recipe[elastic_stack_cluster::default]",
+    "role[proxy]"
   ],
   "env_run_lists": {
   }

@@ -1,7 +1,7 @@
 name             'jenkins_acs'
 maintainer       ''
 maintainer_email ''
-license          'All rights reserved'
+license 'Apache 2.0'
 description      'Installs/Configures jenkins'
 version          '0.8.0'
 

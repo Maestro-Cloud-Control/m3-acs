@@ -8,12 +8,12 @@ default['jaeger']['install_dir'] = '/opt/jaeger'
 default['jaeger']['data_dir'] = '/var/lib/jaeger'
 default['jaeger']['log_dir'] = '/var/log/jaeger'
 default['jaeger']['config_dir'] = '/etc/jaeger'
+default['jaeger']['certs_dir'] = '/etc/jaeger/ssl'
 default['jaeger']['home'] = '/home/jaeger'
 
 # Download URLs
 default['jaeger']['archive_name'] = "jaeger-#{node['jaeger']['version']}-linux-amd64.tar.gz"
 default['jaeger']['source_url'] = "https://download.jaegertracing.io/v#{node['jaeger']['release_version']}/#{node['jaeger']['archive_name']}"
-
 
 # Service ports
 default['jaeger']['query']['port'] = 16686

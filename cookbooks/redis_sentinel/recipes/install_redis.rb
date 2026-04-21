@@ -108,6 +108,7 @@ if configure_ssl
       access_token lazy { node.run_state['vault_pki_token'] }
       fqdn "#{hostname}.#{domain}"
       alt_names ["#{hostname}.#{domain}"]
+      ip_sans [node['ipaddress']]
       output_dir "#{node['redis_sentinel']['config_dir']}/ssl"
       cert_filename 'server.crt'
       key_filename 'server.key'
@@ -138,9 +139,8 @@ if configure_ssl
     ssl_certs 'redis_server_cert' do
       output_dir "#{node['redis_sentinel']['config_dir']}/ssl"
       common_name "#{hostname}.#{domain}"
-      san_dns [
-        "#{hostname}.#{domain}"
-      ]
+      san_dns ["#{hostname}.#{domain}"]
+      san_ip [node['ipaddress']]
       cert_name 'server'
       cert_validity_days 3650
       owner 'redis'
@@ -165,17 +165,17 @@ if configure_ssl
   end
 end
 
-# Get master IP for replica configuration
+# Get master hostname for replica configuration (use DNS)
 if !is_master
-  ruby_block 'Get master IP from cluster_data' do
+  ruby_block 'Get master hostname from cluster_data' do
     block do
       cluster_nodes = node.run_state['redis_cluster_nodes']
       if cluster_nodes && !cluster_nodes.empty?
         # Find master by hostname pattern (hostname ends with '1')
         master_node = cluster_nodes.find { |n| n['hostname'] =~ /1$/ }
         if master_node
-          node.run_state['redis_master_ip'] = master_node['ipaddress']
-          Chef::Log.info("Found Redis master at IP: #{master_node['ipaddress']} (hostname: #{master_node['hostname']})")
+          node.run_state['redis_master_host'] = master_node['fqdn'] || "#{master_node['hostname']}.#{master_node['domain']}"
+          Chef::Log.info("Found Redis master at #{node.run_state['redis_master_host']}")
         else
           raise 'Could not find Redis master node in cluster_data (expected hostname ending with 1)'
         end
@@ -204,11 +204,12 @@ template "#{node['redis_sentinel']['config_dir']}/redis.conf" do
     {
       auth_password: node['metadata']['redis_sentinel']['auth_password'],
       master_auth_password: node['metadata']['redis_sentinel']['auth_password'],
-      replica_of: is_master ? nil : "#{node.run_state['redis_master_ip']} #{configure_ssl ? port.to_i + 1 : port}",
+      replica_of: is_master ? nil : "#{node.run_state['redis_master_host']} #{configure_ssl ? port.to_i + 1 : port}",
       logfile: "#{node['redis_sentinel']['log_dir']}/redis-server.log",
       work_dir: node['redis_sentinel']['data_dir'],
       port: configure_ssl ? 0 : port,
       ssl_enabled: configure_ssl,
+      announce_ip: "#{hostname}.#{domain}",
       tls_port: configure_ssl ? (port.to_i + 1).to_s : nil,
       tls_cert_file: configure_ssl ? "#{node['redis_sentinel']['config_dir']}/ssl/server.crt" : nil,
       tls_key_file: configure_ssl ? "#{node['redis_sentinel']['config_dir']}/ssl/server.key" : nil,

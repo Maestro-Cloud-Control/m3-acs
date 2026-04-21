@@ -1,27 +1,46 @@
 scope: <%= @scope %>
 name: <%= @node_name %>
 
+log:
+  level: INFO
+  dir: /var/log/patroni
+
 restapi:
   listen: 0.0.0.0:8008
   connect_address: <%= @node_dns %>:8008
 <% if @configure_ssl %>
-  certfile: <%= node['patroni']['certs_dir'] %>/server.crt
-  keyfile: <%= node['patroni']['certs_dir'] %>/server.key
-  cafile: <%= node['patroni']['certs_dir'] %>/rootCA.crt
+  certfile: <%= @certs_dir %>/server.crt
+  keyfile: <%= @certs_dir %>/server.key
+  cafile: <%= @certs_dir %>/ca.crt
+  verify_client: optional
 <% end %>
+
+ctl:
+  insecure: false
+  certfile: <%= @certs_dir %>/server.crt
+  keyfile: <%= @certs_dir %>/server.key
+  cafile: <%= @certs_dir %>/ca.crt
 
 etcd3:
 <% if @configure_ssl %>
   protocol: https
   hosts: 
-    - <%= @etcd_host %>:2379
-  cacert: <%= node['patroni']['certs_dir'] %>/rootCA.crt
-  cert: <%= node['patroni']['certs_dir'] %>/server.crt
-  key: <%= node['patroni']['certs_dir'] %>/server.key
+<% @etcd_hosts.each do |etcd_host| %>
+    - <%= etcd_host %>
+<% end %>
+  cacert: <%= @certs_dir %>/ca.crt
+  cert: <%= @certs_dir %>/server.crt
+  key: <%= @certs_dir %>/server.key
 <% else %>
   protocol: http
   hosts: 
-    - <%= @etcd_host %>:2379
+<% @etcd_hosts.each do |etcd_host| %>
+    - <%= etcd_host %>
+<% end %>
+<% end %>
+<% if @etcd_username && @etcd_password %>
+  username: <%= @etcd_username %>
+  password: <%= @etcd_password %>
 <% end %>
 
 bootstrap:
@@ -41,9 +60,9 @@ bootstrap:
         wal_log_hints: "on"
 <% if @configure_ssl %>
         ssl: "on"
-        ssl_cert_file: '<%= node['postgresql']['certs_dir'] %>/server.crt'
-        ssl_key_file: '<%= node['postgresql']['certs_dir'] %>/server.key'
-        ssl_ca_file: '<%= node['postgresql']['certs_dir'] %>/rootCA.crt'
+        ssl_cert_file: '<%= @certs_dir %>/server.crt'
+        ssl_key_file: '<%= @certs_dir %>/server.key'
+        ssl_ca_file: '<%= @certs_dir %>/ca.crt'
 <% end %>
   
   initdb:
@@ -56,7 +75,7 @@ bootstrap:
     - host all all 127.0.0.1/32 trust
     - host all all ::1/128 trust
 <% if @configure_ssl %>
-    - hostssl replication replicator 0.0.0.0/0 scram-sha-256
+    - hostssl replication replicator 0.0.0.0/0 scram-sha-256 clientcert=verify-full
     - hostssl all all 0.0.0.0/0 scram-sha-256 clientcert=verify-ca
 <% else %>
     - host replication replicator 0.0.0.0/0 scram-sha-256
@@ -72,7 +91,7 @@ postgresql:
   bin_dir: <%= @bin_dir %>
   config_dir: <%= @config_dir %>
   pgpass: /tmp/pgpass0
-<% if node['mount_path'] && node['mount_path'][@wal_dir] && node['mount_path'][@wal_dir]['mounted'] %>
+<% if @wal_dir %>
   basebackup:
     - waldir: <%= @wal_dir %>
 <% end %>
@@ -81,10 +100,10 @@ postgresql:
       username: postgres
       password: postgres
 <% if @configure_ssl %>
-      sslmode: <%= @replication_ssl_mode %>
-      sslrootcert: <%= @replication_ssl_root_cert %>
-      sslcert: <%= @replication_ssl_cert %>
-      sslkey: <%= @replication_ssl_key %>
+      sslmode: <%= @superuser_ssl_mode %>
+      sslrootcert: <%= @superuser_ssl_root_cert %>
+      sslcert: <%= @superuser_ssl_cert %>
+      sslkey: <%= @superuser_ssl_key %>
 <% end %>
     replication:
       username: replicator
@@ -115,6 +134,7 @@ postgresql:
     hot_standby: <%= node['postgresql']['hot_standby'] %>
     hot_standby_feedback: <%= node['postgresql']['hot_standby_feedback'] %>
     wal_log_hints: <%= node['postgresql']['wal_log_hints'] %>
+    shared_preload_libraries: '<%= node['postgresql']['shared_preload_libraries'] %>'
     logging_collector: <%= node['postgresql']['logging_collector'] %>
     log_directory: <%= node['postgresql']['log_directory'] %>
     log_filename: <%= node['postgresql']['log_filename'] %>
@@ -127,7 +147,7 @@ postgresql:
     ssl: <%= node['postgresql']['ssl'] %>
     ssl_cert_file: '<%= node['postgresql']['certs_dir'] %>/server.crt'
     ssl_key_file: '<%= node['postgresql']['certs_dir'] %>/server.key'
-    ssl_ca_file: '<%= node['postgresql']['certs_dir'] %>/rootCA.crt'
+    ssl_ca_file: '<%= node['postgresql']['certs_dir'] %>/ca.crt'
 <% end %>
 
 tags:

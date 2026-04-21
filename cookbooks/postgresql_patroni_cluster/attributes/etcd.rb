@@ -10,3 +10,8 @@ default['etcd']['certs_dir'] = '/etc/etcd/ssl'
 
 default['etcd']['client_port'] = 2379
 default['etcd']['peer_port'] = 2380
+
+default['etcd']['auth']['enable'] = true
+default['etcd']['auth']['root_user'] = 'root'
+default['etcd']['auth']['patroni_user'] = 'patroni'
+default['etcd']['auth']['patroni_role'] = 'patroni_role'

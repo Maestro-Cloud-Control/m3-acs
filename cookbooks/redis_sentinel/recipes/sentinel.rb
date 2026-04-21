@@ -8,12 +8,13 @@
 # Handle configure_ssl from both master and replica metadata sources
 configure_ssl = node['metadata']['redis_sentinel']['configure_ssl'] == 'true'
 port = node['metadata']['redis_sentinel']['port']
+hostname = node['metadata']['redis_sentinel']['hostname']
 domain = node['metadata']['redis_sentinel']['domain']
 unique_id = node['metadata']['redis_sentinel']['unique_id']
 node_id = node['metadata']['redis_sentinel']['node_id']
 
-# Find master node IP address
-ruby_block 'Resolve master node IP' do
+# Find master node hostname (DNS)
+ruby_block 'Resolve master node hostname' do
   block do
     require 'chef/search/query'
     query = Chef::Search::Query.new
@@ -28,8 +29,10 @@ ruby_block 'Resolve master node IP' do
     end
 
     if master_node
-      node.run_state['master_ip'] = master_node['ipaddress']
-      Chef::Log.info("Master node IP resolved: #{node.run_state['master_ip']}")
+      master_hostname = master_node.dig('metadata', 'redis_sentinel', 'hostname') || master_node['hostname']
+      master_domain = master_node.dig('metadata', 'redis_sentinel', 'domain') || master_node['domain']
+      node.run_state['master_host'] = master_domain ? "#{master_hostname}.#{master_domain}" : master_hostname
+      Chef::Log.info("Master node hostname resolved: #{node.run_state['master_host']}")
     else
       raise 'Master node not found in Chef search'
     end
@@ -84,6 +87,30 @@ file "#{node['redis_sentinel']['config_dir']}/.sentinel.conf.created" do
   action :nothing
 end
 
+ruby_block 'Get master hostname from cluster_data' do
+  block do
+    cluster_nodes = node.run_state['redis_cluster_nodes']
+    if cluster_nodes && !cluster_nodes.empty?
+      # Find master by hostname pattern (hostname ends with '1')
+      master_node = cluster_nodes.find { |n| n['hostname'] =~ /1$/ }
+      if master_node
+        node.run_state['redis_master_host'] = master_node['fqdn'] || "#{master_node['hostname']}.#{master_node['domain']}"
+        Chef::Log.info("Found Redis master at #{node.run_state['redis_master_host']}")
+      else
+        raise 'Could not find Redis master node in cluster_data (expected hostname ending with 1)'
+      end
+    else
+      raise 'Cluster data is empty or not populated'
+    end
+  end
+  action :run
+end
+
+log 'Redis Sentinel master host' do
+  message lazy { "Redis Sentinel will monitor master at #{node.run_state['redis_master_host']}" }
+  level :info
+end
+
 # Create sentinel configuration file
 template "#{node['redis_sentinel']['config_dir']}/sentinel.conf" do
   source 'sentinel.conf.erb'
@@ -94,12 +121,13 @@ template "#{node['redis_sentinel']['config_dir']}/sentinel.conf" do
     sentinel_port: "2#{port}",
     auth_pass: node['metadata']['redis_sentinel']['auth_password'],
     master_name: node['redis_sentinel']['master_name'],
-    master_ip: lazy { configure_ssl ? "redis1.#{domain}" : node.run_state['master_ip'] },
+    master_host: lazy { node.run_state['redis_master_host'] },
     master_port: configure_ssl ? port.to_i + 1 : port,
     quorum: node['redis_sentinel']['quorum'],
     down_after_milliseconds: node['redis_sentinel']['down_after_milliseconds'],
     parallel_syncs: node['redis_sentinel']['parallel_syncs'],
     failover_timeout: node['redis_sentinel']['failover_timeout'],
+    announce_ip: "#{hostname}.#{domain}",
     ssl_enabled: configure_ssl,
     tls_port: configure_ssl ? "2#{port.to_i + 1}" : nil,
     tls_cert_file: configure_ssl ? "#{node['redis_sentinel']['config_dir']}/ssl/server.crt" : nil,
@@ -114,7 +142,7 @@ template "#{node['redis_sentinel']['config_dir']}/sentinel.conf" do
 end
 
 log 'Redis Sentinel configured' do
-  message lazy { "Redis Sentinel configured on #{node['ipaddress']}, monitoring master at #{configure_ssl ? "redis1.#{domain}" : node.run_state['master_ip']}:#{port}" }
+  message lazy { "Redis Sentinel configured on #{node['ipaddress']}, monitoring master at #{node.run_state['master_host']}:#{port}" }
   level :info
 end
 

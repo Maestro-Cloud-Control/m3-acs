@@ -1,7 +1,7 @@
 name 'k8s'
 maintainer ''
 maintainer_email ''
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures k8s'
 long_description 'Installs/Configures k8s'
 version '0.1.1'

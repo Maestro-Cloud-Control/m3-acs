@@ -1,11 +1,13 @@
 name 'postgresql_patroni_cluster'
 maintainer 'The Authors'
 maintainer_email 'you@example.com'
-license 'All Rights Reserved'
-description 'Installs/Configures PostgreSQL 14 with Patroni'
-long_description 'Installs/Configures PostgreSQL 14 with Patroni'
-version '0.4.1'
+license 'Apache 2.0'
+description 'Installs/Configures PostgreSQL with Patroni'
+long_description 'Installs/Configures PostgreSQL with Patroni'
+version '1.0.0'
 chef_version '>= 16.0'
 
 depends 'eporch2'
 depends 'bareos_server'
+depends 'elastic_stack_cluster'
+

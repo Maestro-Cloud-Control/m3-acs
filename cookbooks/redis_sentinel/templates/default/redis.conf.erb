@@ -26,6 +26,7 @@ replicaof <%= @replica_of %>
 <% end %>
 
 <% if @ssl_enabled %>
+replica-announce-ip <%= @announce_ip %>
 tls-port <%= @tls_port %>
 tls-cert-file <%= @tls_cert_file %>
 tls-key-file <%= @tls_key_file %>

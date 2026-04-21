@@ -1,7 +1,7 @@
 name 'data_interface'
 maintainer ''
 maintainer_email ''
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures data_interface'
 version '0.3.0'
 chef_version '>= 14.0'

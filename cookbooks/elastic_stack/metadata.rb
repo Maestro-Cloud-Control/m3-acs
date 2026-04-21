@@ -1,7 +1,7 @@
 name 'elastic_stack'
 maintainer ''
 maintainer_email ''
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures elastic_search'
 long_description 'Installs/Configures elastic_search'
 version '0.4.3'

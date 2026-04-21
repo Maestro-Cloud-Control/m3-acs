@@ -53,7 +53,7 @@ end
 
 case node['platform_family']
   when 'rhel', 'fedora'
-    # Add PostgreSQL 14 repository
+    # Add PostgreSQL repository for selected version
   yum_repository "PostgreSQL #{pg_version}" do
     repositoryid "pgdg#{pg_version}"
     description "PostgreSQL #{pg_version} Repository"
@@ -82,8 +82,8 @@ case node['platform_family']
     action :install
   end
 
-  # Install PostgreSQL server and client
-  package ['postgresql-server', 'postgresql', 'postgresql-contrib'] do
+  # Install PostgreSQL server and client (versioned packages)
+  package ["postgresql#{pg_version}-server", "postgresql#{pg_version}", "postgresql#{pg_version}-contrib"] do
     action :install
   end
 
@@ -92,14 +92,12 @@ when 'debian', 'ubuntu'
     action :update
   end
 
-  if pg_version == '17'
-    apt_repository 'postgresql' do
-      uri 'http://apt.postgresql.org/pub/repos/apt/'
-      components ["main"]
-      distribution "#{node['lsb']['codename']}-pgdg" 
-      key 'https://www.postgresql.org/media/keys/ACCC4CF8.asc'
-      action :add
-    end
+  apt_repository 'postgresql' do
+    uri 'http://apt.postgresql.org/pub/repos/apt/'
+    components ["main"]
+    distribution "#{node['lsb']['codename']}-pgdg"
+    key 'https://www.postgresql.org/media/keys/ACCC4CF8.asc'
+    action :add
   end
 
   # Create config directory to prevent auto-initialization during package install
@@ -123,7 +121,7 @@ when 'debian', 'ubuntu'
   # Install PostgreSQL server and client
   packages = [
     "postgresql-#{pg_version}",
-    'postgresql-client-17'
+    "postgresql-client-#{pg_version}"
   ]
   package packages do
     action :install

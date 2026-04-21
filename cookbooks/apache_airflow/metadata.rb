@@ -1,7 +1,7 @@
 name 'apache_airflow'
 maintainer 'The Authors'
 maintainer_email 'you@example.com'
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures apache_airflow'
 version '0.1.1'
 chef_version '>= 16.0'

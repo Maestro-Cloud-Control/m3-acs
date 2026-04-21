@@ -51,7 +51,7 @@ if node.role?('mariadb_async_replica')
   if server_ids.empty? == true
     Chef::Log.info("===========================================================")
     Chef::Log.info("No replica nodes detected. Setting server id = 2")
-    node.['mariadb']['replica']['server_id'] = 2
+    node.override['mariadb']['replica']['server_id'] = 2
     Chef::Log.info("===========================================================")
   else
     Chef::Log.info("===========================================================")

@@ -1,0 +1,16 @@
+auth:
+  strategy: "token"
+external_services:
+  prometheus:
+    url: "http://<%= @prometheus_url %>:9090"
+    health_check_url: "http://<%= @prometheus_url %>:9090/-/ready"
+    auth:
+      insecure_skip_verify: false
+      password: "<%= @prometheus_admin_password %>"
+      type: "basic"
+      use_kiali_token: false
+      username: "admin"
+  grafana:
+    enabled: false
+  perses:
+    enabled: false

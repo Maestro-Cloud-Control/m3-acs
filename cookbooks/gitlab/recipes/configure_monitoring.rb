@@ -8,7 +8,13 @@ include_recipe 'elastic_stack_cluster::install_repos'
 include_recipe 'elastic_stack_cluster::install_filebeat'
 include_recipe 'elastic_stack_cluster::install_metricbeat'
 include_recipe 'elastic_stack_cluster::install_auditbeat'
+include_recipe 'elastic_stack_cluster::install_heartbeat'
 
+hostname = node['metadata']['gitlab']['hostname']
+domain = node['metadata']['gitlab']['domain']
+configure_ssl = node['metadata']['gitlab']['configure_ssl'] == 'true'
+protocol = configure_ssl ? 'https' : 'http'
+fqdn = "#{hostname}.#{domain}"
 directory '/etc/filebeat/inputs.d' do
   owner 'root'
   group 'root'
@@ -72,4 +78,25 @@ template '/etc/filebeat/inputs.d/gitlab-application.yml' do
     event_dataset: 'gitlab.application'
   )
   notifies :restart, 'service[filebeat]', :delayed
+end
+
+# Configure Health Check monitor for GitLab web service
+template '/etc/heartbeat/monitors.d/gitlab-health.yml' do
+  source 'monitors/heartbeat/http.yml.erb'
+  cookbook 'elastic_stack_cluster'
+  owner 'root'
+  group 'root'
+  mode '0644'
+  variables(
+    monitor_id: 'gitlab-health',
+    monitor_name: 'GitLab UI Health Check',
+    schedule: '@every 30s',
+    urls: ["http://localhost/-/health"],
+    expected_status: [200],
+    check_response_body: ['GitLab OK'],
+    ssl_enabled: configure_ssl,
+    ssl_verification_mode: 'none',
+    timeout: '10s'
+  )
+  notifies :restart, 'service[heartbeat-elastic]', :delayed
 end

@@ -13,7 +13,10 @@ include_recipe 'elastic_stack_cluster::install_heartbeat'
 # Get MinIO port from metadata (default 9000)
 minio_port = node['metadata']['minio_cluster']['port'] || '9000'
 minio_ssl = node['metadata']['minio_cluster']['configure_ssl'] == 'true'
+hostname = node['metadata']['minio_cluster']['hostname']
+domain = node['metadata']['minio_cluster']['domain']
 minio_protocol = minio_ssl ? 'https' : 'http'
+node_id = node['metadata']['minio_cluster']['node_id']
 
 # Configure Heartbeat monitor for MinIO health
 template '/etc/heartbeat/monitors.d/minio-health.yml' do
@@ -23,10 +26,10 @@ template '/etc/heartbeat/monitors.d/minio-health.yml' do
   group 'root'
   mode '0644'
   variables(
-    monitor_id: 'minio-health-live',
-    monitor_name: 'MinIO Liveness Check',
+    monitor_id: "minio-health-live-node-#{node_id}",
+    monitor_name: "MinIO Liveness Check Node #{node_id}",
     schedule: '@every 30s',
-    urls: ["#{minio_protocol}://localhost:#{minio_port}/minio/health/live"],
+    urls: ["#{minio_protocol}://#{hostname}.#{domain}:#{minio_port}/minio/health/live"],
     expected_status: [200],
     ssl_enabled: minio_ssl,
     ssl_verification_mode: 'none',
@@ -43,10 +46,10 @@ template '/etc/heartbeat/monitors.d/minio-ready.yml' do
   group 'root'
   mode '0644'
   variables(
-    monitor_id: 'minio-health-ready',
-    monitor_name: 'MinIO Readiness Check',
+    monitor_id: "minio-health-ready-node-#{node_id}",
+    monitor_name: "MinIO Readiness Check Node #{node_id}",
     schedule: '@every 30s',
-    urls: ["#{minio_protocol}://localhost:#{minio_port}/minio/health/ready"],
+    urls: ["#{minio_protocol}://#{hostname}.#{domain}:#{minio_port}/minio/health/ready"],
     expected_status: [200],
     ssl_enabled: minio_ssl,
     ssl_verification_mode: 'none',

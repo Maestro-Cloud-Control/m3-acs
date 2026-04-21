@@ -1,7 +1,7 @@
 name 'eporch2'
 maintainer ''
 maintainer_email ''
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures eporch2'
 long_description 'Installs/Configures eporch2'
 version '0.22.1'

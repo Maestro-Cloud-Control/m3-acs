@@ -1,13 +1,11 @@
+unique_id = node['metadata']['elastic_stack_cluster']['unique_id']
+node_id = node['metadata']['elastic_stack_cluster']['node_id']
+hostname = node['metadata']['elastic_stack_cluster']['hostname']
+domain = node['metadata']['elastic_stack_cluster']['domain']
 configure_ssl = node['metadata']['elastic_stack_cluster']['configure_ssl'] == 'true'
 use_pki_cert = node['metadata']['elastic_stack_cluster']['use_pki_cert'] == 'true'
-if node['metadata']['elastic_stack_cluster']['internal_dns'] && !node['metadata']['elastic_stack_cluster']['internal_dns'].empty?
-  node.override['metadata']['elastic_stack_cluster']['domain'] = node['metadata']['elastic_stack_cluster']['internal_dns']
-end
-domain = node['metadata']['elastic_stack_cluster']['domain']
-unique_id = node['metadata']['elastic_stack_cluster']['unique_id']
-node_type = node['metadata']['elastic_stack_cluster']['node_type']
+vault_service_name = node['metadata']['elastic_stack_cluster']['vault_service_name']
 node_number = node['metadata']['elastic_stack_cluster']['node_number']
-is_first_node = node['metadata']['elastic_stack_cluster']['is_first_node'] == 'true'
 certs_dir = node['elastic_stack_cluster']['certs_dir']
 node.normal['shared'] = {}
 node.normal['shared']['certs_ready'] = 'false'
@@ -44,78 +42,6 @@ else
   end
 end
 
-# Remove previous elastic_stack_cluster entries from /etc/hosts
-execute 'Remove domain entries from hosts' do
-  command "sed -i '/\\.#{domain}$/d' /etc/hosts"
-  action :run
-end
-
-ruby_block 'Wait for all Elastic stack cluster nodes' do
-  block do
-    require 'chef/search/query'
-    query = Chef::Search::Query.new
-    tries = 0
-    all_nodes = []
-    
-    # Get cluster_size from metadata (default to 3 if not set)
-    expected_es_nodes = (node['metadata']['elastic_stack_cluster']['cluster_size'] || '3').to_i
-    expected_total_nodes = expected_es_nodes + 1  # ES nodes + 1 Kibana node
-    
-    until all_nodes.size >= expected_total_nodes || tries >= 60
-      search_result = query.search(:node, "metadata_elastic_stack_cluster_unique_id:#{unique_id} OR metadata_elastic_stack_cluster_unique_id:#{unique_id}")
-      all_nodes = search_result.first
-      Chef::Log.info("Waiting for all Elastic nodes... found #{all_nodes.size}/#{expected_total_nodes}")
-      sleep 10
-      tries += 1
-    end
-    
-    # Build hosts entries and discovery configuration
-    hosts_entries = []
-    discovery_seed_hosts = []
-    initial_master_nodes = []
-    kibana_ip = nil
-    es_node_counter = 0
-    
-    all_nodes.each do |cluster_node|
-      node_type = cluster_node['metadata']['elastic_stack_cluster']['node_type']
-      node_ip = cluster_node['ipaddress']
-      node_fqdn = cluster_node['fqdn']
-      node_number = cluster_node['metadata']['elastic_stack_cluster']['node_number']
-      
-      if node_type == 'elasticsearch'
-        es_node_counter += 1
-        # Use node_number for hostname if available, otherwise use counter
-        node_suffix = node_number || es_node_counter
-        
-        # Add to hosts file
-        hosts_entries << "#{node_ip} es#{node_suffix}.#{domain}"
-        
-        # Add all three addressing options for discovery
-        discovery_seed_hosts << "es#{node_suffix}.#{domain}"
-        discovery_seed_hosts << node_fqdn
-        discovery_seed_hosts << node_ip
-        
-        # For initial master nodes, use the domain names
-        initial_master_nodes << "es#{node_suffix}.#{domain}"
-        
-      elsif node_type == 'kibana'
-        hosts_entries << "#{node_ip} kibana.#{domain}"
-        kibana_ip = node_ip
-      end
-    end
-    
-    node.run_state['hosts_entries'] = hosts_entries.sort.join("\n")
-    node.run_state['discovery_seed_hosts'] = discovery_seed_hosts.sort.uniq
-    node.run_state['initial_master_nodes'] = initial_master_nodes.sort
-    node.run_state['kibana_ip'] = kibana_ip
-  end
-end
-
-# Update /etc/hosts with cluster nodes
-execute 'Add Elastic cluster hosts entries' do
-  command lazy { "echo '#{node.run_state['hosts_entries']}' >> /etc/hosts" }
-end
-
 # Install Elasticsearch
 package ['elasticsearch'] do
   version node['elastic_stack_cluster']['components_version']
@@ -143,294 +69,50 @@ directory node['elastic_stack_cluster']['certs_dir'] do
 end
 
 if configure_ssl && !use_pki_cert
-  # Certificates handling p.1
-  log 'Checking provided certificates...'
-
-  if is_first_node && node_type == 'elasticsearch'
-    log 'Generating certificates using elasticsearch-certutil...'
-
-    # Install unzip package if needed
-    package 'unzip' do
-      action :install
-    end
-
-    # Generate CA using elasticsearch-certutil
-    bash 'Generate CA with elasticsearch-certutil' do
-      user 'root'
-      cwd certs_dir
-      live_stream true
-      environment({
-        'ES_PATH_CONF' => '/etc/elasticsearch'
-      })
-      code <<-EOH
-        set -e
-        set -x
-        
-        # Generate CA
-        /usr/share/elasticsearch/bin/elasticsearch-certutil ca \
-          --out #{certs_dir}/elastic-stack-ca.p12 \
-          --pass "" \
-          --silent
-        
-        # Extract CA cert and key from PKCS12
-        openssl pkcs12 -in #{certs_dir}/elastic-stack-ca.p12 -clcerts -nokeys -out #{certs_dir}/elastic-stack-ca.crt -passin pass:""
-        openssl pkcs12 -in #{certs_dir}/elastic-stack-ca.p12 -nocerts -nodes -out #{certs_dir}/elastic-stack-ca.key -passin pass:""
-        
-        # Set proper ownership
-        chown #{node['elastic_stack_cluster']['user']}:#{node['elastic_stack_cluster']['group']} elastic-stack-ca.*
-        chmod 600 elastic-stack-ca.*
-      EOH
-      only_if { !::File.exist?("#{certs_dir}/elastic-stack-ca.p12") }
-    end
-
-    # Generate certificates using elasticsearch-certutil with wildcard
-    bash 'Generate certificates with elasticsearch-certutil' do
-      user 'root'
-      cwd certs_dir
-      live_stream true
-      code lazy {
-        <<-EOH
-        set -e
-        
-        # Generate a random password for keystores
-        KEYSTORE_PASSWORD=$(openssl rand -base64 32)
-        echo "$KEYSTORE_PASSWORD" > #{certs_dir}/.keystore_password
-        chmod 600 #{certs_dir}/.keystore_password
-        
-        /usr/share/elasticsearch/bin/elasticsearch-certutil cert \
-          --ca #{certs_dir}/elastic-stack-ca.p12 \
-          --ca-pass "" \
-          --name elastic-stack \
-          --dns "*.#{domain}" \
-          --out #{certs_dir}/elastic-stack-cert.p12 \
-          --pass "$KEYSTORE_PASSWORD"
-        
-        # Extract PEM certificates for compatibility
-        openssl pkcs12 -in elastic-stack-cert.p12 -clcerts -nokeys -out elastic-stack.crt -passin pass:"$KEYSTORE_PASSWORD"
-        openssl pkcs12 -in elastic-stack-cert.p12 -nocerts -nodes -out elastic-stack.key -passin pass:"$KEYSTORE_PASSWORD"
-        
-        # Create fullchain cert
-        cat elastic-stack.crt elastic-stack-ca.crt > elastic-stack.fullchain.crt
-        
-        # Use the same certificate for all purposes (transport, HTTP)
-        cp elastic-stack-cert.p12 elastic-transport-cert.p12
-        cp elastic-stack-cert.p12 elastic-http-cert.p12
-        
-        # Note: Beats agents use elastic-stack-ca.crt for SSL verification (direct connection to ES)
-        
-        # Set proper ownership for all certificate files
-        chown -R #{node['elastic_stack_cluster']['user']}:#{node['elastic_stack_cluster']['group']} .
-        chmod 600 *.crt *.key *.p12
-        EOH
-      }
-      only_if { !::File.exist?("#{certs_dir}/elastic-stack.fullchain.crt") }
-    end
-
-    ruby_block 'Store certificates in node attributes' do
-      block do
-        require 'base64'    
-        
-        # Store keystore password
-        if ::File.exist?("#{certs_dir}/.keystore_password")
-          node.normal['shared']['keystore_password'] = ::File.read("#{certs_dir}/.keystore_password").strip
-        end
-        
-        # Store CA certificate
-        if ::File.exist?("#{certs_dir}/elastic-stack-ca.crt")
-          node.normal['shared']['ca'] = ::File.read("#{certs_dir}/elastic-stack-ca.crt")
-        end
-        
-        if ::File.exist?("#{certs_dir}/elastic-stack.fullchain.crt")
-          node.normal['shared']['fullchain'] = ::File.read("#{certs_dir}/elastic-stack.fullchain.crt")
-        end
-        
-        if ::File.exist?("#{certs_dir}/elastic-stack.key")
-          node.normal['shared']['private_key'] = ::File.read("#{certs_dir}/elastic-stack.key")
-        end
-        
-        # Store both keystore types (base64 encoded)
-        if ::File.exist?("#{certs_dir}/elastic-transport-cert.p12")
-          transport_p12 = ::File.read("#{certs_dir}/elastic-transport-cert.p12")
-          node.normal['shared']['transport_p12_keystore'] = Base64.strict_encode64(transport_p12)
-        end
-        
-        if ::File.exist?("#{certs_dir}/elastic-http-cert.p12")
-          http_p12 = ::File.read("#{certs_dir}/elastic-http-cert.p12")
-          node.normal['shared']['http_p12_keystore'] = Base64.strict_encode64(http_p12)
-        end
-        
-        # Backward compatibility
-        if ::File.exist?("#{certs_dir}/elastic-stack-cert.p12")
-          p12_content = ::File.read("#{certs_dir}/elastic-stack-cert.p12")
-          node.normal['shared']['p12_keystore'] = Base64.strict_encode64(p12_content)
-        end
-        
-        node.normal['shared']['certs_ready'] = 'true'
-        node.save
-      end
-      only_if { ::File.exist?("#{certs_dir}/elastic-stack-ca.crt") }
-    end
-    
-    # Add keystore passwords to Elasticsearch secure keystore (first node)
-    bash 'Add SSL keystore passwords to Elasticsearch keystore' do
-      user 'root'
-      code <<-EOH
-        KEYSTORE_PASSWORD=$(cat #{certs_dir}/.keystore_password)
-        
-        # Add transport SSL keystore password (for inter-node communication)
-        echo "$KEYSTORE_PASSWORD" | /usr/share/elasticsearch/bin/elasticsearch-keystore add -x -f xpack.security.transport.ssl.keystore.secure_password
-        echo "$KEYSTORE_PASSWORD" | /usr/share/elasticsearch/bin/elasticsearch-keystore add -x -f xpack.security.transport.ssl.truststore.secure_password
-        
-        # Add HTTP SSL keystore password (for client connections)
-        echo "$KEYSTORE_PASSWORD" | /usr/share/elasticsearch/bin/elasticsearch-keystore add -x -f xpack.security.http.ssl.keystore.secure_password
-        echo "$KEYSTORE_PASSWORD" | /usr/share/elasticsearch/bin/elasticsearch-keystore add -x -f xpack.security.http.ssl.truststore.secure_password
-        
-        # Set proper ownership
-        chown elasticsearch:elasticsearch /etc/elasticsearch/elasticsearch.keystore
-        chmod 660 /etc/elasticsearch/elasticsearch.keystore
-      EOH
-      only_if { ::File.exist?("#{certs_dir}/.keystore_password") }
-      not_if { `grep -q xpack.security.transport.ssl.keystore.secure_password /etc/elasticsearch/elasticsearch.keystore 2>/dev/null; echo $?`.strip == '0' }
-    end
-  else
-    # Waiting certs to be ready
-    ruby_block 'Waiting certs to be ready...' do
-      block do
-        require 'chef/search/query'
-        query = Chef::Search::Query.new
-        tries = 0
-        node_certs_ready = ''
-        until node_certs_ready == 'true' || tries >= 30 
-          Chef::Log.info "Waiting for certificates to be ready..."
-          sleep 10
-          tries += 1
-          certs_node = query.search(:node, "metadata_elastic_stack_cluster_unique_id:#{unique_id} AND metadata_elastic_stack_cluster_is_first_node:true").first
-          node_certs_ready = certs_node.first['shared']['certs_ready'] rescue ''
-        end
-        node.run_state['certs_node'] = certs_node.first
-        Chef::Log.info "Certificates are ready for node #{node['metadata']['elastic_stack_cluster']['node_number']}"
-      end
-    end
-
-    file "#{certs_dir}/elastic-stack-ca.crt" do
-      content lazy { node.run_state['certs_node']['shared']['ca'] }
-      owner node['elastic_stack_cluster']['user']
-      group node['elastic_stack_cluster']['group']
-      mode '0600'
-      action :create
-      only_if { !::File.exist?("#{certs_dir}/elastic-stack-ca.crt") }
-    end
-
-    file "#{certs_dir}/elastic-stack.fullchain.crt" do
-      content lazy { node.run_state['certs_node']['shared']['fullchain'] }
-      owner node['elastic_stack_cluster']['user']
-      group node['elastic_stack_cluster']['group']
-      mode '0600'
-      action :create
-      only_if { !::File.exist?("#{certs_dir}/elastic-stack.fullchain.crt") }
-    end
-
-    file "#{certs_dir}/elastic-stack.key" do
-      content lazy { node.run_state['certs_node']['shared']['private_key'] }
-      owner node['elastic_stack_cluster']['user']
-      group node['elastic_stack_cluster']['group']
-      mode '0600'
-      action :create
-      only_if { !::File.exist?("#{certs_dir}/elastic-stack.key") }
-    end
-
-    # Create PKCS12 keystores from shared certificates
-    ruby_block 'Create PKCS12 keystores from shared data' do
-      block do
-        require 'base64'
-        certs_node = node.run_state['certs_node']
-        
-        # Create transport keystore
-        if certs_node['shared']['transport_p12_keystore']
-          transport_p12_content = Base64.decode64(certs_node['shared']['transport_p12_keystore'])
-          ::File.write("#{certs_dir}/elastic-transport-cert.p12", transport_p12_content, mode: 'wb')
-          ::File.chmod(0600, "#{certs_dir}/elastic-transport-cert.p12")
-        end
-        
-        # Create HTTP keystore  
-        if certs_node['shared']['http_p12_keystore']
-          http_p12_content = Base64.decode64(certs_node['shared']['http_p12_keystore'])
-          ::File.write("#{certs_dir}/elastic-http-cert.p12", http_p12_content, mode: 'wb')
-          ::File.chmod(0600, "#{certs_dir}/elastic-http-cert.p12")
-        end
-        
-        # Backward compatibility keystore
-        if certs_node['shared']['p12_keystore']
-          p12_content = Base64.decode64(certs_node['shared']['p12_keystore'])
-          ::File.write("#{certs_dir}/elastic-stack-cert.p12", p12_content, mode: 'wb')
-          ::File.chmod(0600, "#{certs_dir}/elastic-stack-cert.p12")
-        end
-      end
-      only_if { node.run_state['certs_node'] && node.run_state['certs_node']['shared'] }
-    end
-    
-    # Set proper ownership for keystore files
-    bash 'Set ownership for keystores' do
-      user 'root'
-      cwd certs_dir
-      code <<-EOH
-        chown #{node['elastic_stack_cluster']['user']}:#{node['elastic_stack_cluster']['group']} *.p12 2>/dev/null || true
-        chmod 600 *.p12 2>/dev/null || true
-      EOH
-      only_if { ::Dir.glob("#{certs_dir}/*.p12").any? }
-    end
-    
-    # Store shared certificates in node attributes for non-first nodes
-    ruby_block 'Store shared certs in node attributes' do
-      block do
-        if node.run_state['certs_node'] && node.run_state['certs_node']['shared']
-          node.normal['shared'] = {} unless node.normal['shared']
-          node.normal['shared']['ca'] = node.run_state['certs_node']['shared']['ca']
-          node.normal['shared']['certs_ready'] = 'true'
-          node.save
-          Chef::Log.info("Stored and saved shared certificates in node attributes for node #{node['metadata']['elastic_stack_cluster']['node_number']}")
-        end
-      end
-      action :run
-    end
-    
-    # Store keystore password from first node
-    file "#{certs_dir}/.keystore_password" do
-      content lazy { node.run_state['certs_node']['shared']['keystore_password'] }
-      owner 'root'
-      group 'root'
-      mode '0600'
-      action :create
-      only_if { node.run_state['certs_node'] && node.run_state['certs_node']['shared'] && node.run_state['certs_node']['shared']['keystore_password'] }
-    end
-    
-    # Add passwords to Elasticsearch keystore for SSL certificates (non-first nodes)
-    bash 'Add SSL keystore passwords to Elasticsearch keystore' do
-      user 'root'
-      code <<-EOH
-        KEYSTORE_PASSWORD=$(cat #{certs_dir}/.keystore_password)
-        
-        # Add transport SSL keystore password
-        echo "$KEYSTORE_PASSWORD" | /usr/share/elasticsearch/bin/elasticsearch-keystore add -x -f xpack.security.transport.ssl.keystore.secure_password
-        echo "$KEYSTORE_PASSWORD" | /usr/share/elasticsearch/bin/elasticsearch-keystore add -x -f xpack.security.transport.ssl.truststore.secure_password
-        
-        # Add HTTP SSL keystore password
-        echo "$KEYSTORE_PASSWORD" | /usr/share/elasticsearch/bin/elasticsearch-keystore add -x -f xpack.security.http.ssl.keystore.secure_password
-        echo "$KEYSTORE_PASSWORD" | /usr/share/elasticsearch/bin/elasticsearch-keystore add -x -f xpack.security.http.ssl.truststore.secure_password
-        
-        # Set proper ownership
-        chown elasticsearch:elasticsearch /etc/elasticsearch/elasticsearch.keystore
-        chmod 660 /etc/elasticsearch/elasticsearch.keystore
-      EOH
-      only_if { ::File.exist?("#{certs_dir}/.keystore_password") }
-      not_if { `grep -q xpack.security.transport.ssl.keystore.secure_password /etc/elasticsearch/elasticsearch.keystore 2>/dev/null; echo $?`.strip == '0' }
-    end
-
-    log "Certificates are ready for node #{node['metadata']['elastic_stack_cluster']['node_number']}"
+  ssl_certs 'elastic_stack_cluster_ca' do
+    ca_name 'ElasticStack Cluster Root CA'
+    output_dir node['elastic_stack_cluster']['certs_dir']
+    cluster true
+    node_id node_id
+    unique_id unique_id
+    role_name 'elastic_stack_cluster'
+    key_size 4096
+    validity_days 3650
+    organization 'ElasticStack Cluster'
+    ca_cert_filename 'elastic-stack-ca.crt'
+    ca_key_filename 'elastic-stack-ca.key'
+    owner 'elasticsearch'
+    group 'elasticsearch'
+    action :create_ca
   end
 
-  # Certificates handling p.2
-  # PKCS12 keystore is already generated by elasticsearch-certutil above
+  # All nodes generate their own certificates
+  ssl_certs 'elastic_stack_cluster_cert' do
+    output_dir node['elastic_stack_cluster']['certs_dir']
+    common_name "#{hostname}.#{domain}"
+    san_dns ["#{hostname}.#{domain}"]
+    ca_cert_filename 'elastic-stack-ca.crt'
+    ca_key_filename 'elastic-stack-ca.key'
+    cert_filename 'elastic-stack.crt'
+    key_filename 'elastic-stack.key'
+    cert_validity_days 3650
+    owner 'elasticsearch'
+    group 'elasticsearch'
+    action :generate_cert
+  end
+
+  # Create fullchain certificate combining server cert and CA cert for Java SSL validation
+  file "#{node['elastic_stack_cluster']['certs_dir']}/elastic-stack.fullchain.crt" do
+    content lazy {
+      cert = ::File.read("#{node['elastic_stack_cluster']['certs_dir']}/elastic-stack.crt")
+      ca = ::File.read("#{node['elastic_stack_cluster']['certs_dir']}/elastic-stack-ca.crt")
+      "#{cert}\n#{ca}"
+    }
+    owner 'elasticsearch'
+    group 'elasticsearch'
+    mode '0644'
+    action :create
+  end
 end
 
 if configure_ssl && use_pki_cert
@@ -447,12 +129,12 @@ if configure_ssl && use_pki_cert
     action :run
   end
 
-  vault_certificates "es#{node['metadata']['elastic_stack_cluster']['node_number']}.#{domain}" do
+  vault_certificates "#{hostname}.#{domain}" do
     certificate_type 'subdomain'
     pki_server_uri lazy { node.run_state['vault_pki_url'] }
     access_token lazy { node.run_state['vault_pki_token'] }
-    fqdn "es#{node['metadata']['elastic_stack_cluster']['node_number']}.#{domain}"
-    alt_names ["es#{node['metadata']['elastic_stack_cluster']['node_number']}.#{domain}"]
+    fqdn "#{hostname}.#{domain}"
+    alt_names ["#{hostname}.#{domain}"]
     output_dir "#{node['elastic_stack_cluster']['certs_dir']}"
     cert_filename 'elastic-stack.crt'
     key_filename 'elastic-stack.key'
@@ -474,118 +156,54 @@ if configure_ssl && use_pki_cert
     end
     action :run
   end
-
-  # bash 'Generate keystores from Vault PKI certificates' do
-  #   user 'root'
-  #   cwd certs_dir
-  #   live_stream true
-  #   code <<-EOH
-  #     set -e
-      
-  #     # Generate a random password for keystores
-  #     KEYSTORE_PASSWORD=$(openssl rand -base64 32)
-  #     echo "$KEYSTORE_PASSWORD" > #{certs_dir}/.keystore_password
-  #     chmod 600 #{certs_dir}/.keystore_password
-      
-  #     # Create fullchain cert (vault_certificates already created elastic-stack.crt and elastic-stack.key)
-  #     # Add newline between certificate and CA
-  #     cat elastic-stack.crt > elastic-stack.fullchain.crt
-  #     echo "" >> elastic-stack.fullchain.crt
-  #     cat elastic-stack-ca.crt >> elastic-stack.fullchain.crt
-  #     echo "" >> elastic-stack.fullchain.crt
-      
-  #     # Create PKCS12 keystore with fullchain (certificate + CA chain)
-  #     # This includes both the node cert and the CA, so it can be used as both keystore and truststore
-  #     openssl pkcs12 -export \
-  #       -in elastic-stack.fullchain.crt \
-  #       -inkey elastic-stack.key \
-  #       -out elastic-stack-cert.p12 \
-  #       -name elastic-stack \
-  #       -passout pass:"$KEYSTORE_PASSWORD"
-      
-  #     # Use the same certificate file for all purposes (contains cert+key+CA)
-  #     # This mirrors the self-signed cert approach which works correctly
-  #     cp elastic-stack-cert.p12 elastic-transport-cert.p12
-  #     cp elastic-stack-cert.p12 elastic-http-cert.p12
-      
-  #     # Note: Beats agents use elastic-stack-ca.crt for SSL verification (direct connection to ES)
-      
-  #     # Set proper ownership for all certificate files
-  #     chown -R #{node['elastic_stack_cluster']['user']}:#{node['elastic_stack_cluster']['group']} .
-  #     chmod 600 *.crt *.key *.p12
-  #   EOH
-  #   only_if { !::File.exist?("#{certs_dir}/elastic-stack.fullchain.crt") }
-  # end
-  
-  # Add keystore passwords to Elasticsearch secure keystore (for PKI certs)
-  # bash 'Add SSL keystore passwords to Elasticsearch keystore for PKI' do
-  #   user 'root'
-  #   code <<-EOH
-  #     KEYSTORE_PASSWORD=$(cat #{certs_dir}/.keystore_password)
-      
-  #     # Add transport SSL keystore and truststore passwords (for inter-node communication)
-  #     echo "$KEYSTORE_PASSWORD" | /usr/share/elasticsearch/bin/elasticsearch-keystore add -x -f xpack.security.transport.ssl.keystore.secure_password
-  #     echo "$KEYSTORE_PASSWORD" | /usr/share/elasticsearch/bin/elasticsearch-keystore add -x -f xpack.security.transport.ssl.truststore.secure_password
-      
-  #     # Add HTTP SSL keystore and truststore passwords (for client connections)
-  #     echo "$KEYSTORE_PASSWORD" | /usr/share/elasticsearch/bin/elasticsearch-keystore add -x -f xpack.security.http.ssl.keystore.secure_password
-  #     echo "$KEYSTORE_PASSWORD" | /usr/share/elasticsearch/bin/elasticsearch-keystore add -x -f xpack.security.http.ssl.truststore.secure_password
-      
-  #     # Set proper ownership
-  #     chown elasticsearch:elasticsearch /etc/elasticsearch/elasticsearch.keystore
-  #     chmod 660 /etc/elasticsearch/elasticsearch.keystore
-  #   EOH
-  #   only_if { ::File.exist?("#{certs_dir}/.keystore_password") }
-  #   not_if { `grep -q xpack.security.transport.ssl.keystore.secure_password /etc/elasticsearch/elasticsearch.keystore 2>/dev/null; echo $?`.strip == '0' }
-  # end
 end
 
-# COMMENTED OUT - Logstash temporarily disabled
-# ruby_block 'Store monitoring data in node attributes' do
-#   block do
-#     monitoring_server_name = node['metadata']['elastic_stack_cluster']['monitoring_server_name']
-#     if monitoring_server_name && !monitoring_server_name.empty?
-#       is_first_node = node['metadata']['elastic_stack_cluster']['is_first_node'] == 'true'
-#       
-#       node.normal['monitoring'] = {} unless node.normal['monitoring']
-#       node.normal['monitoring']['logstash'] = {} unless node.normal['monitoring']['logstash']
-#       
-#       if is_first_node
-#         # Node 1: Read from file and store in attributes
-#         certs_dir = node['elastic_stack_cluster']['certs_dir']
-#         ca_file = "#{certs_dir}/elastic-stack-ca.crt"
-#         
-#         if ::File.exist?(ca_file)
-#           node.normal['monitoring']['logstash']['ca'] = ::File.read(ca_file)
-#           node.normal['monitoring']['logstash_server_name'] = monitoring_server_name
-#           node.save
-#           Chef::Log.info("Node 1: Stored monitoring CA certificate in node attributes from file")
-#         else
-#           Chef::Log.warn("Node 1: CA certificate file not found at #{ca_file}")
-#         end
-#       else
-#         # Nodes 2 and 3: Read from node 1's attributes via search
-#         if node.run_state['certs_node'] && node.run_state['certs_node']['shared'] && node.run_state['certs_node']['shared']['ca']
-#           node.normal['monitoring']['logstash']['ca'] = node.run_state['certs_node']['shared']['ca']
-#           node.normal['monitoring']['logstash_server_name'] = monitoring_server_name
-#           node.save
-#           Chef::Log.info("Node #{node['metadata']['elastic_stack_cluster']['node_number']}: Stored monitoring CA certificate from node 1 attributes")
-#         else
-#           Chef::Log.warn("Node #{node['metadata']['elastic_stack_cluster']['node_number']}: CA certificate not found in node 1 attributes")
-#         end
-#       end
-#     end
-#   end
-#   action :run
+# Populate Elasticsearch cluster discovery settings from cluster_data
+ruby_block 'populate_elasticsearch_cluster_data' do
+  block do
+    cluster_nodes = node.run_state['elastic_stack_cluster_nodes']
+    # Filter only Elasticsearch nodes (those with numeric node_id)
+    es_nodes = cluster_nodes.select { |n| n['hostname'] =~ /\d+$/ }
+    
+    # discovery.seed_hosts: list of both IPs and FQDNs for cluster discovery
+    discovery_seed_hosts = es_nodes.flat_map { |n| [n['ipaddress'], n['fqdn']] }
+    node.run_state['discovery_seed_hosts'] = discovery_seed_hosts
+    
+    # cluster.initial_master_nodes: list of all ES node FQDNs for cluster bootstrap
+    initial_master_nodes = es_nodes.map { |n| n['fqdn'] }
+    node.run_state['initial_master_nodes'] = initial_master_nodes
+
+    protocol = configure_ssl ? 'https' : 'http'
+    connection_hosts = es_nodes.map { |n| "#{protocol}://#{n['fqdn']}:9200" }
+
+    hosts_entry = es_nodes.map { |n| "#{n['ipaddress']} #{n['fqdn']}" }.join("\n")
+    
+    # Export to node attributes for persistence
+    node.normal['elastic_stack_cluster']['discovery_seed_hosts'] = discovery_seed_hosts
+    node.normal['elastic_stack_cluster']['initial_master_nodes'] = initial_master_nodes
+    if node['metadata']['elastic_stack_cluster']['configure_as_monitoring_service'] == 'true'
+      node.normal['monitoring']['connection_hosts'] = connection_hosts
+      node.normal['monitoring']['hosts_entry'] = hosts_entry
+      node.normal['monitoring']['beats_password'] = node['metadata']['elastic_stack_cluster']['beats_writer_password']
+      node.normal['monitoring']['ca_content'] = ::File.read("#{certs_dir}/elastic-stack-ca.crt") if configure_ssl
+      node.normal['monitoring']['server_configured'] = "true"
+    end
+    node.save
+    
+    Chef::Log.info("Elasticsearch discovery seed hosts: #{discovery_seed_hosts.join(', ')}")
+    Chef::Log.info("Elasticsearch initial master nodes: #{initial_master_nodes.join(', ')}")
+  end
+  action :run
+end
+
+
+# file '/etc/cinc/.es_configured' do
+#   content "Elasticsearch configuration created at #{Time.now}"
+#   owner 'root'
+#   group 'root'
+#   mode '0644'
+#   action :nothing
 # end
-
-file '/etc/cinc/.es_configured' do
-  content "Elasticsearch configuration created at #{Time.now}"
-  owner 'root'
-  group 'root'
-  mode '0644'
-  action :nothing
-end
 
 template '/etc/elasticsearch/elasticsearch.yml' do
   source 'elasticsearch.yml.erb'
@@ -594,24 +212,24 @@ template '/etc/elasticsearch/elasticsearch.yml' do
   mode '0644'
   variables(
     cluster_name: node['elastic_stack_cluster']['cluster_name'],
-    node_name: "es#{node['metadata']['elastic_stack_cluster']['node_number']}.#{domain}",
+    node_name: "#{hostname}.#{domain}",
     path_data: node['elastic_stack_cluster']['data_dir'],
     path_repo: node['elastic_stack_cluster']['snapshots_repo_dir'],
     network_host: node['ipaddress'],
     http_port: node['elastic_stack_cluster']['port'],
-    discovery_seed_hosts: lazy { node.run_state['discovery_seed_hosts'] },
-    initial_master_nodes: lazy { node.run_state['initial_master_nodes'] },
+    discovery_seed_hosts: node['elastic_stack_cluster']['discovery_seed_hosts'],
+    initial_master_nodes: node['elastic_stack_cluster']['initial_master_nodes'],
     security_enabled: node['metadata']['elastic_stack_cluster']['configure_ssl'] == 'true',
-    pem_provided: use_pki_cert,
+    pem_provided: true,
     security_transport_ssl_enabled: node['metadata']['elastic_stack_cluster']['configure_ssl'] == 'true',
     security_transport_ssl_verification_mode: 'certificate',
-    security_transport_ssl_certificate: "#{node['elastic_stack_cluster']['certs_dir']}/elastic-stack.crt",
+    security_transport_ssl_certificate: "#{node['elastic_stack_cluster']['certs_dir']}/elastic-stack.fullchain.crt",
     security_transport_ssl_key: "#{node['elastic_stack_cluster']['certs_dir']}/elastic-stack.key",
     security_transport_ssl_certificate_authorities: "#{node['elastic_stack_cluster']['certs_dir']}/elastic-stack-ca.crt",
     security_transport_ssl_keystore_path: "#{node['elastic_stack_cluster']['certs_dir']}/elastic-transport-cert.p12",
     security_transport_ssl_truststore_path: "#{node['elastic_stack_cluster']['certs_dir']}/elastic-transport-cert.p12",
     security_http_ssl_enabled: node['metadata']['elastic_stack_cluster']['configure_ssl'] == 'true',
-    security_http_ssl_certificate: "#{node['elastic_stack_cluster']['certs_dir']}/elastic-stack.crt",
+    security_http_ssl_certificate: "#{node['elastic_stack_cluster']['certs_dir']}/elastic-stack.fullchain.crt",
     security_http_ssl_key: "#{node['elastic_stack_cluster']['certs_dir']}/elastic-stack.key",
     security_http_ssl_keystore_path: "#{node['elastic_stack_cluster']['certs_dir']}/elastic-http-cert.p12",
     security_http_ssl_truststore_path: "#{node['elastic_stack_cluster']['certs_dir']}/elastic-http-cert.p12",
@@ -625,8 +243,8 @@ template '/etc/elasticsearch/elasticsearch.yml' do
     }
   )
   action :create
-  not_if { ::File.exist?('/etc/cinc/.es_configured') }
-  notifies :create, 'file[/etc/cinc/.es_configured]', :immediately
+  # not_if { ::File.exist?('/etc/cinc/.es_configured') }
+  # notifies :create, 'file[/etc/cinc/.es_configured]', :immediately
 end
 
 service 'elasticsearch' do
@@ -641,10 +259,16 @@ ruby_block 'wait_for_elasticsearch_cluster' do
     http_ssl_enabled = node['metadata']['elastic_stack_cluster']['configure_ssl'] == 'true'
     protocol = http_ssl_enabled ? 'https' : 'http'
 
+    Chef::Log.info("Waiting for Elasticsearch cluster to be ready (#{protocol})...")
+    
     30.times do |attempt|
       begin
+        Chef::Log.info("Elasticsearch readiness check - attempt #{attempt + 1}/30")
+        
         # Check basic connectivity first using simple GET to root
         response = client[:http].get('/')
+        
+        Chef::Log.info("Received response code: #{response.code}")
         
         # Accept both 200 (no security) and 401 (security enabled, needs auth) as "ready" states
         if response.code.to_i == 200
@@ -655,15 +279,15 @@ ruby_block 'wait_for_elasticsearch_cluster' do
           # 401 means security is working and cluster is ready for password setup
           break
         else
-          Chef::Log.debug("Elasticsearch cluster check received #{response.code}, retrying...")
+          Chef::Log.info("Elasticsearch cluster check received #{response.code}, retrying in 15 seconds...")
         end
       rescue => e
-        Chef::Log.debug("Elasticsearch cluster not ready yet (#{e.message})")
+        Chef::Log.info("Elasticsearch cluster not ready yet: #{e.message} - retrying in 15 seconds...")
       end
       sleep 15
     end
   end
-  only_if { node['metadata']['elastic_stack_cluster']['is_first_node'] == 'true' }
+  only_if { node['metadata']['elastic_stack_cluster']['node_id'] == '1' }
 end
 
 # Set Elastic superuser password (Run Only Once on Node 1)
@@ -675,12 +299,28 @@ ruby_block 'set elastic password' do
     elastic_password = node['metadata']['elastic_stack_cluster']['elastic_super_password']
     url = ElasticsearchHTTP.build_url(node)
     bin_dir = node['elastic_stack_cluster']['bin_dir']
+    configure_ssl = node['metadata']['elastic_stack_cluster']['configure_ssl'] == 'true'
+    use_pki_cert = node['metadata']['elastic_stack_cluster']['use_pki_cert'] == 'true'
+    certs_dir = node['elastic_stack_cluster']['certs_dir']
     
     Chef::Log.info("Setting password for elastic user using elasticsearch-reset-password")
     
     # Step 1: Auto-generate a password using elasticsearch-reset-password
     Chef::Log.info("Step 1: Auto-generating bootstrap password...")
-    auto_command = "#{bin_dir}/elasticsearch-reset-password -u elastic -b --auto --url #{url} 2>&1"
+    
+    # Build command with proper SSL certificate handling for self-signed certs
+    auto_command = "#{bin_dir}/elasticsearch-reset-password -u elastic -b --auto --url #{url}"
+    
+    # For self-signed certificates (non-PKI), add fullchain cert to the command
+    if configure_ssl && !use_pki_cert
+      # Use bash -c to properly handle environment variable
+      auto_command = "ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES=#{certs_dir}/elastic-stack.fullchain.crt #{auto_command} 2>&1"
+    else
+      auto_command = "#{auto_command} 2>&1"
+    end
+    
+    Chef::Log.info("Executing: #{auto_command.sub(/ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES=.*?#{Regexp.escape(certs_dir)}/, 'ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES=***')}")
+    
     auto_output = `#{auto_command}`
     auto_exit_status = $?.exitstatus
     
@@ -722,7 +362,7 @@ ruby_block 'set elastic password' do
     ::File.write('/etc/elasticsearch/elastic_password_set', "elastic password set at #{Time.now}")
   end
   action :run
-  only_if { node['metadata']['elastic_stack_cluster']['is_first_node'] == 'true' }
+  only_if { node['metadata']['elastic_stack_cluster']['node_id'] == '1' }
   not_if { ::File.exist?('/etc/elasticsearch/elastic_password_set') }
 end
 
@@ -772,7 +412,7 @@ ruby_block 'verify elastic password and connectivity' do
     end
   end
   action :run
-  only_if { node['metadata']['elastic_stack_cluster']['is_first_node'] == 'true' }
+  only_if { node['metadata']['elastic_stack_cluster']['node_id'] == '1' }
   only_if { ::File.exist?('/etc/elasticsearch/elastic_password_set') }
 end
 
@@ -846,37 +486,9 @@ ruby_block 'create_kibana_admin_user' do
     ::File.write('/etc/elasticsearch/kibana_admin_created', "kibana_admin user created at #{Time.now}")
   end
   action :run
-  only_if { node['metadata']['elastic_stack_cluster']['is_first_node'] == 'true' }
+  only_if { node['metadata']['elastic_stack_cluster']['node_id'] == '1' }
   only_if { ::File.exist?('/etc/elasticsearch/elastic_password_set') }
   not_if { ::File.exist?('/etc/elasticsearch/kibana_admin_created') }
-end
-
-# Generate beats_setup password if not provided (only on first node)
-ruby_block 'generate_beats_setup_password' do
-  block do
-    require 'securerandom'
-    
-    # Check if beats_setup_password is provided in metadata
-    beats_setup_password = node['metadata']['elastic_stack_cluster']['beats_setup_password']
-    
-    if beats_setup_password.nil? || beats_setup_password.empty?
-      # Generate a secure random password
-      generated_password = SecureRandom.alphanumeric(24)
-      node.normal['elastic_stack_cluster']['beats_setup_password_generated'] = generated_password
-      node.save
-      Chef::Log.info("Generated beats_setup password (not provided in metadata)")
-    else
-      # Use the provided password
-      node.normal['elastic_stack_cluster']['beats_setup_password_generated'] = beats_setup_password
-      node.save
-      Chef::Log.info("Using beats_setup password from metadata")
-    end
-  end
-  action :run
-  only_if { node['metadata']['elastic_stack_cluster']['is_first_node'] == 'true' }
-  only_if { node['metadata']['elastic_stack_cluster']['configure_as_monitoring_service'] == 'true' }
-  only_if { ::File.exist?('/etc/elasticsearch/kibana_admin_created') }
-  not_if { ::File.exist?('/etc/elasticsearch/.additional_users_created') }
 end
 
 # Create additional roles and users (after kibana_admin is ready)
@@ -905,15 +517,15 @@ ruby_block 'create_additional_roles_and_users' do
         ]
       },
       'beats_setup' => {
-        cluster: ['monitor', 'manage_ilm'],
+        cluster: ['monitor', 'manage_ilm', 'manage_index_templates'],
         indices: [
-          { names: ['metricbeat-*', 'filebeat-*', 'heartbeat-*', 'auditbeat-*'], privileges: ['manage'] }
+          { names: ['metricbeat-*', 'filebeat-*', 'heartbeat-*', 'auditbeat-*', '.monitoring-beats-*'], privileges: ['manage', 'write', 'create_index', 'auto_configure'] }
         ]
       },
       'beats_writer' => {
         cluster: ['monitor', 'read_ilm'],
         indices: [
-          { names: ['metricbeat-*', 'filebeat-*', 'heartbeat-*', 'auditbeat-*'], privileges: ['create_doc', 'auto_configure'] }
+          { names: ['metricbeat-*', 'filebeat-*', 'heartbeat-*', 'auditbeat-*'], privileges: ['create_doc', 'auto_configure', 'read'] }
         ]
       },
       'data_reader' => {
@@ -1022,17 +634,17 @@ ruby_block 'create_additional_roles_and_users' do
       }
     }
     
-    # Add beats_writer and beats_setup only if configured as monitoring service
+    # beats_setup user is always created - Kibana needs it for filebeat/metricbeat/heartbeat/auditbeat setup
+    users['beats_setup'] = {
+      password: node['metadata']['elastic_stack_cluster']['beats_setup_password'],
+      roles: ['beats_setup', 'kibana_admin', 'ingest_admin']
+    }
+
+    # Add beats_writer only if configured as monitoring service
     if node['metadata']['elastic_stack_cluster']['configure_as_monitoring_service'] == 'true'
       users['beats_writer'] = {
         password: node['metadata']['elastic_stack_cluster']['beats_writer_password'],
         roles: ['beats_writer']
-      }
-      
-      # Use generated password (either from metadata or auto-generated)
-      users['beats_setup'] = {
-        password: node['elastic_stack_cluster']['beats_setup_password_generated'],
-        roles: ['beats_setup', 'kibana_admin', 'ingest_admin']
       }
     end
     
@@ -1128,7 +740,7 @@ ruby_block 'create_additional_roles_and_users' do
     ::File.write('/etc/elasticsearch/.additional_users_created', 'Additional users and roles created successfully')
   end
   action :run
-  only_if { node['metadata']['elastic_stack_cluster']['is_first_node'] == 'true' }
+  only_if { node['metadata']['elastic_stack_cluster']['node_id'] == '1' }
   only_if { ::File.exist?('/etc/elasticsearch/kibana_admin_created') }
   not_if { ::File.exist?('/etc/elasticsearch/.additional_users_created') }
 end
@@ -1150,7 +762,7 @@ if node['metadata']['elastic_stack_cluster']['enable_backup'] == 'true' && node[
     EOH
     sensitive true
     live_stream true
-    only_if { node['metadata']['elastic_stack_cluster']['is_first_node'] == 'true' }
+    only_if { node['metadata']['elastic_stack_cluster']['node_id'] == '1' }
     not_if { ::File.exist?('/etc/elasticsearch/.s3_credentials_added') }
     notifies :restart, 'service[elasticsearch]', :immediately
   end
@@ -1188,7 +800,7 @@ if node['metadata']['elastic_stack_cluster']['enable_backup'] == 'true' && node[
         sleep 10
       end
     end
-    only_if { node['metadata']['elastic_stack_cluster']['is_first_node'] == 'true' }
+    only_if { node['metadata']['elastic_stack_cluster']['node_id'] == '1' }
     only_if { ::File.exist?('/etc/elasticsearch/.additional_users_created') }
     only_if { ::File.exist?('/etc/elasticsearch/.s3_credentials_added') }
   end
@@ -1248,7 +860,7 @@ if node['metadata']['elastic_stack_cluster']['enable_backup'] == 'true' && node[
       end
     end
     sensitive false
-    only_if { node['metadata']['elastic_stack_cluster']['is_first_node'] == 'true' }
+    only_if { node['metadata']['elastic_stack_cluster']['node_id'] == '1' }
     only_if { ::File.exist?('/etc/elasticsearch/.additional_users_created') }
     only_if { ::File.exist?('/etc/elasticsearch/.s3_credentials_added') }
     not_if { ::File.exist?('/etc/elasticsearch/snapshot_repo_configured') }
@@ -1324,7 +936,7 @@ if node['metadata']['elastic_stack_cluster']['enable_backup'] == 'true' && node[
       end
     end
     sensitive true
-    only_if { node['metadata']['elastic_stack_cluster']['is_first_node'] == 'true' }
+    only_if { node['metadata']['elastic_stack_cluster']['node_id'] == '1' }
     only_if { ::File.exist?('/etc/elasticsearch/.additional_users_created') }
     only_if { ::File.exist?('/etc/elasticsearch/snapshot_repo_configured') }
     not_if { ::File.exist?('/etc/elasticsearch/snapshot_policy_configured') }
@@ -1338,7 +950,7 @@ if node['metadata']['elastic_stack_cluster']['enable_backup'] == 'true' && node[
     group 'elasticsearch'
     mode '0644'
     action :create
-    only_if { node['metadata']['elastic_stack_cluster']['is_first_node'] == 'true' }
+    only_if { node['metadata']['elastic_stack_cluster']['node_id'] == '1' }
   end
 
   file '/etc/elasticsearch/snapshot_policy_configured' do
@@ -1347,7 +959,7 @@ if node['metadata']['elastic_stack_cluster']['enable_backup'] == 'true' && node[
     group 'elasticsearch'
     mode '0644'
     action :create
-    only_if { node['metadata']['elastic_stack_cluster']['is_first_node'] == 'true' }
+    only_if { node['metadata']['elastic_stack_cluster']['node_id'] == '1' }
   end
 
   node.normal['elastic_stack_cluster']['snapshot_storage_configured'] = 'true'

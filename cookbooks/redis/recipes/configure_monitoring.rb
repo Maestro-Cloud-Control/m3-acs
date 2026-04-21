@@ -8,8 +8,46 @@ include_recipe 'elastic_stack_cluster::install_repos'
 include_recipe 'elastic_stack_cluster::install_filebeat'
 include_recipe 'elastic_stack_cluster::install_metricbeat'
 include_recipe 'elastic_stack_cluster::install_auditbeat'
+include_recipe 'elastic_stack_cluster::install_heartbeat'
 
-service_port = node['metadata']['redis']['port']
+configure_ssl = node['metadata']['redis']['configure_ssl'] == 'true'
+hostname = node['metadata']['redis']['hostname']
+domain = node['metadata']['redis']['domain']
+service_port = configure_ssl ? "#{node['metadata']['redis']['port'].to_i + 1}" : node['metadata']['redis']['port']
+
+# Add hostname to /etc/hosts for local monitoring
+execute 'add redis hostname to /etc/hosts' do
+  command "echo '127.0.0.1 #{hostname}.#{domain}' >> /etc/hosts"
+  not_if "grep '#{hostname}.#{domain}' /etc/hosts"
+end
+
+log "Redis monitoring SSL configuration: configure_ssl=#{configure_ssl}, port=#{service_port}" do
+  level :info
+end
+
+# Configure Heartbeat monitor for Redis
+template '/etc/heartbeat/monitors.d/redis-tcp.yml' do
+  source 'monitors/heartbeat/tcp.yml.erb'
+  cookbook 'elastic_stack_cluster'
+  owner 'root'
+  group 'root'
+  mode '0644'
+  variables(
+    monitor_id: 'redis-tcp-port',
+    monitor_name: 'Redis Port Check',
+    schedule: '@every 30s',
+    hosts: ["#{hostname}.#{domain}:#{service_port}"],
+    check_send: nil,
+    check_receive: nil,
+    ssl_enabled: configure_ssl,
+    ssl_ca: configure_ssl ? '/etc/redis/ssl/ca.crt' : nil,
+    # ssl_certificate: configure_ssl ? '/etc/redis/ssl/server.crt' : nil,
+    # ssl_key: configure_ssl ? '/etc/redis/ssl/server.key' : nil,
+    ssl_verification_mode: 'certificate',
+    timeout: '5s'
+  )
+  notifies :restart, 'service[heartbeat-elastic]', :delayed
+end
 
 # Enable Redis module for Filebeat
 execute 'enable filebeat redis module' do
@@ -24,10 +62,15 @@ template '/etc/filebeat/modules.d/redis.yml' do
   owner 'root'
   group 'root'
   mode '0644'
+  force_unlink true
   variables(
     log_paths: ["/var/log/redis/redis-*.log"],
     port: service_port,
-    password: node['metadata']['redis']['admin_password']
+    password: node['metadata']['redis']['admin_password'],
+    ssl_enabled: configure_ssl,
+    ssl_ca: configure_ssl ? "/etc/redis/ssl/ca.crt" : nil,
+    ssl_certificate: configure_ssl ? "/etc/redis/ssl/server.crt" : nil,
+    ssl_key: configure_ssl ? "/etc/redis/ssl/server.key" : nil
   )
   notifies :restart, 'service[filebeat]', :delayed
 end
@@ -45,9 +88,15 @@ template '/etc/metricbeat/modules.d/redis.yml' do
   owner 'root'
   group 'root'
   mode '0644'
+  force_unlink true
   variables(
     port: service_port,
-    password: node['metadata']['redis']['admin_password']
+    host: "#{hostname}.#{domain}",
+    password: node['metadata']['redis']['admin_password'],
+    ssl_enabled: configure_ssl,
+    ssl_ca: configure_ssl ? "/etc/redis/ssl/ca.crt" : nil,
+    # ssl_certificate: configure_ssl ? "/etc/redis/ssl/server.crt" : nil,
+    # ssl_key: configure_ssl ? "/etc/redis/ssl/server.key" : nil
   )
   notifies :restart, 'service[metricbeat]', :delayed
 end

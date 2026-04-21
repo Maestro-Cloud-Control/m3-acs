@@ -3,7 +3,8 @@ port = node['metadata']['vault_cluster']['api_port']
 tokens_dir = node['vault_cluster']['config_dir'] + '/tokens'
 tls_option = configure_ssl ? "--tls-skip-verify" : ""
 domain = node['metadata']['vault_cluster']['domain']
-vault_dns = "vault#{node['metadata']['vault_cluster']['node_id']}.#{domain}"
+hostname = node['metadata']['vault_cluster']['hostname']
+vault_dns = "#{hostname}.#{domain}"
 configure_pki = node['metadata']['vault_cluster']['configure_pki'] == 'true'
 domain_pki = node['metadata']['vault_cluster']['domain_pki']
 
@@ -244,8 +245,6 @@ EOF
 
       vault policy write #{tls_option} pki-issue pki-issue.hcl
 
-      vault token create #{tls_option} -policy="pki-issue" -orphan --format=json > pki_issue_token.json
-      cat pki_issue_token.json | jq -r '.auth.client_token' > pki_issue_token
       touch .pki_configured
     EOH
     sensitive false
@@ -290,6 +289,22 @@ systemd_unit 'vault-unseal.service' do
     } 
   })
   action [:create, :enable, :start]
+end
+
+# Rotate PKI issue token on every Chef run (runs after initial PKI setup)
+bash 'Rotate PKI issue token' do
+  cwd "#{node['vault_cluster']['certs_dir']}/pki"
+  code <<-EOH
+    export VAULT_ADDR=#{configure_ssl ? "https://#{vault_dns}:#{port}" : "http://#{vault_dns}:#{port}"}
+    ROOT_TOKEN=$(grep 'Initial Root Token' #{tokens_dir}/keys | awk -F': ' '{print $2}')
+    vault login #{tls_option} $ROOT_TOKEN
+    vault token revoke #{tls_option} "#{node['vault_pki']['token']}" || true
+    vault token create #{tls_option} -policy="pki-issue" -orphan -ttl=8760h -renewable=true -display-name="pki-issue-service" --format=json > pki_issue_token.json
+    cat pki_issue_token.json | jq -r '.auth.client_token' > pki_issue_token
+  EOH
+  sensitive true
+  live_stream false
+  only_if { configure_pki && node_id && ::File.exist?("#{node['vault_cluster_pki']['certs_dir']}/pki/.pki_configured") }
 end
 
 ruby_block 'Store PKI token in node attributes' do

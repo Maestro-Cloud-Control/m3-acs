@@ -1,0 +1,12 @@
+name 'k8s_cluster'
+maintainer ''
+maintainer_email ''
+license 'Apache 2.0'
+description 'Installs/Configures k8s cluster'
+long_description 'Installs/Configures k8s cluster'
+version '0.1.1'
+chef_version '>= 13.0'
+
+depends 'eporch2'
+depends 'elastic_stack_cluster'
+depends 'bareos_server'

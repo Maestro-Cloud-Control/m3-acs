@@ -1,14 +1,14 @@
 name 'sqs_acs'
 maintainer 'The Authors'
 maintainer_email 'you@example.com'
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures sqs_acs'
 version '0.1.0'
 chef_version '>= 16.0'
 
 depends 'erlang', '= 8.1.23'
 depends 'rabbitmq', '= 5.9.1' 
-depends 'yum-epel', '= 4.1.4'
+depends 'yum-epel', '= 5.0.9'
 depends 'eporch2'
 
 # The `issues_url` points to the location where issues for this cookbook are

@@ -1,6 +1,6 @@
 process.roles=broker,controller
 node.id=<%= @kafka_node_id %>
-controller.quorum.voters=1@<%= @kafka_node_1_dns %>:9093,2@<%= @kafka_node_2_dns %>:9093,3@<%= @kafka_node_3_dns %>:9093
+controller.quorum.voters=<%= @controller_voters %>
 
 listeners=SSL://<%= @kafka_node %>:9092,CONTROLLER://<%= @kafka_node %>:9093
 inter.broker.listener.name=SSL

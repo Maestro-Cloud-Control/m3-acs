@@ -15,7 +15,7 @@
   #  - metrics
   #  - replstatus
 <% end -%>
-  period: <%= @period ? @period : '60s' %>
+  period: 20s #<%= @period ? @period : '60s' %>
 
   # The hosts must be passed as MongoDB URLs in the format:
   # [mongodb://][user:pass@]host[:port].

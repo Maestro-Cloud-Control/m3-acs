@@ -1,0 +1,50 @@
+global
+    log /dev/log local0
+    log /dev/log local1 notice
+    chroot /var/lib/haproxy
+    stats socket /run/haproxy.sock mode 660 level admin
+    stats timeout 30s
+    user <%= node['haproxy']['user'] %>
+    group <%= node['haproxy']['group'] %>
+    daemon
+    maxconn 4000
+
+defaults
+    log global
+    mode tcp
+    option tcplog
+    option dontlognull
+    timeout connect <%= node['haproxy']['timeout']['connect'] %>
+    timeout client <%= node['haproxy']['timeout']['client'] %>
+    timeout server <%= node['haproxy']['timeout']['server'] %>
+    retries 3
+    option redispatch
+
+<% if node['haproxy']['stats']['enable'] %>
+# Stats interface
+listen stats
+    bind *:<%= node['haproxy']['stats']['port'] %>
+    mode http
+    stats enable
+    stats uri <%= node['haproxy']['stats']['uri'] %>
+    stats refresh <%= node['haproxy']['stats']['refresh'] %>
+    stats realm HAProxy\ Statistics
+    stats auth admin:<%= @stats_password %>
+<% end %>
+
+# RKE2 API Frontend
+frontend rke2_api_front
+    bind *:<%= @rke2_port %>
+    mode tcp
+    option tcplog
+    default_backend rke2_api_back
+
+# RKE2 API Backend - forwards to healthy k8s servers
+backend rke2_api_back
+    mode tcp
+    balance roundrobin
+    default-server inter 5s fall 3 rise 2
+<% @rke2_servers.each do |fqdn| %>
+<% hostname = fqdn.split('.').first %>
+    server <%= hostname %> <%= fqdn %>:<%= @rke2_port %> check
+<% end %>

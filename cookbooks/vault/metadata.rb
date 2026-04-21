@@ -1,7 +1,7 @@
 name 'vault'
 maintainer 'The Authors'
 maintainer_email 'you@example.com'
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures vault'
 version '1.0.0'
 chef_version '>= 16.0'

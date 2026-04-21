@@ -1,0 +1,14 @@
+node-name: <%= @node_name %>
+<% if @server_ip %>
+server: https://<%= @server_ip %>:9345
+<% end %>
+token: <%= @token %>
+<% if @domains %>
+tls-san:
+<% @domains.each do |domain| %>
+  - <%= domain %>
+<% end %>
+<% end %>
+node-ip: <%= @node_ip %>
+cluster-cidr: <%= @cluster_cidr %>
+service-cidr: <%= @service_cidr %>

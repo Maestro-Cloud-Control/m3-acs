@@ -1,7 +1,7 @@
 name             'artifactory_acs'
 maintainer       ''
 maintainer_email ''
-license          'All rights reserved'
+license 'Apache 2.0'
 description      'Installs/Configures Artifactory as a service'
 long_description 'Installs/Configures Artifactory as a service'
 version          '0.6.1'

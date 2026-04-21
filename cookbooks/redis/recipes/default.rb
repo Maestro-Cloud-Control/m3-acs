@@ -9,8 +9,8 @@ eporch2_meta_data 'meta_data' do
   action :nothing
 end.run_action(:update)
 
+include_recipe 'redis::install_dependencies'
 include_recipe 'redis::install_redis'
-include_recipe 'redis::configure_redis'
 
 if node['metadata']['redis']['enable_monitoring'] == 'true'
   include_recipe 'redis::configure_monitoring'

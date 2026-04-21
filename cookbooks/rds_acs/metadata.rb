@@ -1,7 +1,7 @@
 name             'rds_acs'
 maintainer       ''
 maintainer_email ''
-license          'All Rights Reserved'
+license 'Apache 2.0'
 description      'Installs/Configures RDB service'
 version          '0.3.6'
 chef_version     '>= 14.0'

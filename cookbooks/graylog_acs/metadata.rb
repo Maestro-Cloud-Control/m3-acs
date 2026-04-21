@@ -1,7 +1,7 @@
 name             'graylog_acs'
 maintainer       ''
 maintainer_email ''
-license          'All rights reserved'
+license 'Apache 2.0'
 description      'Installs/Configures graylog2 service'
 version          '0.5.0'
 chef_version     '>= 13.0'

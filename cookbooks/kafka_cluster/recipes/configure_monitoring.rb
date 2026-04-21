@@ -4,20 +4,9 @@ node.force_override['monitoring']['service_agent_name'] = "kafka"
 node.normal['monitoring']['ssl_enabled'] = true
 
 node_id = node['metadata']['kafka_node']['node_id']
-uid = node['metadata']['kafka_node']['unique_id']
+hostname = node['metadata']['kafka_node']['hostname']
 domain = node['metadata']['kafka_node']['domain']
-
-domain_provided = domain != '-'
-unless domain_provided
-  domain = "#{uid}.local"
-end
-
-# Build list of all Kafka cluster nodes for monitoring
-kafka_hosts = []
-(1..3).each do |i|
-  kafka_hosts << "kafka0#{i}.#{domain}:9092"
-end
-
+configure_schema_registry = node['metadata']['kafka_node']['configure_schema_registry']
 node.save
 
 include_recipe 'elastic_stack_cluster::install_repos'
@@ -26,7 +15,7 @@ include_recipe 'elastic_stack_cluster::install_metricbeat'
 include_recipe 'elastic_stack_cluster::install_auditbeat'
 include_recipe 'elastic_stack_cluster::install_heartbeat'
 
-# Configure Heartbeat monitor for Kafka
+# Configure Heartbeat monitor for Kafka (local node only)
 template '/etc/heartbeat/monitors.d/kafka-tcp.yml' do
   source 'monitors/heartbeat/tcp.yml.erb'
   cookbook 'elastic_stack_cluster'
@@ -34,13 +23,49 @@ template '/etc/heartbeat/monitors.d/kafka-tcp.yml' do
   group 'root'
   mode '0644'
   variables(
-    monitor_id: 'kafka-tcp-port',
-    monitor_name: 'Kafka Port Check',
-    schedule: '@every 30s',
-    hosts: ["kafka0#{node_id}.#{domain}:9092"],
+    monitor_id: "kafka-tcp-port-node-#{node_id}",
+    monitor_name: "Kafka Port Check #{node_id}",
+    schedule: '@every 10s',
+    hosts: ["#{hostname}.#{domain}:9092"],
     timeout: '5s'
   )
   notifies :restart, 'service[heartbeat-elastic]', :delayed
+end
+
+# Configure Heartbeat monitor for Kafka Connect
+template '/etc/heartbeat/monitors.d/kafka-connect-tcp.yml' do
+  source 'monitors/heartbeat/tcp.yml.erb'
+  cookbook 'elastic_stack_cluster'
+  owner 'root'
+  group 'root'
+  mode '0644'
+  variables(
+    monitor_id: "kafka-connect-node-#{node_id}",
+    monitor_name: "Kafka Connect Port Check #{node_id}",
+    schedule: '@every 10s',
+    hosts: ["#{hostname}.#{domain}:8083"],
+    timeout: '5s'
+  )
+  notifies :restart, 'service[heartbeat-elastic]', :delayed
+end
+
+# Configure Heartbeat monitor for Schema Registry (conditional)
+if configure_schema_registry == 'true'
+  template '/etc/heartbeat/monitors.d/schema-registry-tcp.yml' do
+    source 'monitors/heartbeat/tcp.yml.erb'
+    cookbook 'elastic_stack_cluster'
+    owner 'root'
+    group 'root'
+    mode '0644'
+    variables(
+      monitor_id: "kafka-schema-registry-node-#{node_id}",
+      monitor_name: "Kafka Schema Registry Port Check #{node_id}",
+      schedule: '@every 10s',
+      hosts: ["#{hostname}.#{domain}:8082"],
+      timeout: '5s'
+    )
+    notifies :restart, 'service[heartbeat-elastic]', :delayed
+  end
 end
 
 # Enable Kafka module for Filebeat
@@ -88,7 +113,7 @@ template '/etc/metricbeat/modules.d/kafka.yml' do
     protocol_metricsets: ['partition', 'consumergroup'],
     jolokia_metricsets: ['broker'],
     period: '10s',
-    protocol_hosts: kafka_hosts,
+    protocol_hosts: ["#{hostname}.#{domain}:9092"],
     jolokia_hosts: ['localhost:8778'],
     topics: [],
     ssl_enabled: true,
@@ -101,3 +126,4 @@ template '/etc/metricbeat/modules.d/kafka.yml' do
   )
   notifies :restart, 'service[metricbeat]', :delayed
 end
+

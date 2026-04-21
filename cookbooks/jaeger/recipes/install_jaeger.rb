@@ -58,28 +58,34 @@ execute 'set_jaeger_ownership' do
   action :run
 end
 
-# Create jaeger configuration file
-template "#{node['jaeger']['config_dir']}/jaeger.yaml" do
-  source 'jaeger.yaml.erb'
+directory node['jaeger']['certs_dir'] do
   owner node['jaeger']['user']
   group node['jaeger']['group']
-  mode '0644'
-  variables(
-    query_port: node['metadata']['jaeger']['query_port'] || node['jaeger']['query']['port'],
-    elasticsearch_url: node['metadata']['jaeger']['elasticsearch_url'] == "-" ? nil : node['metadata']['jaeger']['elasticsearch_url']
-  )
+  mode '0700'
   action :create
-  notifies :restart, 'service[jaeger]', :delayed
 end
 
-# Create UI configuration file
-template "#{node['jaeger']['config_dir']}/ui.json" do
-  source 'ui.json.erb'
+file "#{node['jaeger']['certs_dir']}/jaeger.crt" do
+  content lazy { ::File.read(node['jaeger']['ssl']['cert_file']) }
   owner node['jaeger']['user']
   group node['jaeger']['group']
   mode '0644'
   action :create
-  notifies :restart, 'service[jaeger]', :delayed
 end
 
+file "#{node['jaeger']['certs_dir']}/jaeger.key" do
+  content lazy { ::File.read(node['jaeger']['ssl']['key_file']) }
+  owner node['jaeger']['user']
+  group node['jaeger']['group']
+  mode '0600'
+  action :create
+end
 
+file "#{node['jaeger']['certs_dir']}/ca.crt" do
+  content lazy { ::File.read(node['jaeger']['ssl']['ca_file']) }
+  owner node['jaeger']['user']
+  group node['jaeger']['group']
+  mode '0644'
+  action :create
+  only_if { ::File.exist?(node['jaeger']['ssl']['ca_file']) }
+end

@@ -1,6 +1,6 @@
 name             'chef-remove'
 maintainer       ''
 maintainer_email ''
-license          'All rights reserved'
+license 'Apache 2.0'
 description      'Removes chef client'
 version          '0.3.0'

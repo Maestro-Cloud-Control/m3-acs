@@ -33,6 +33,11 @@ end
 if node['metadata']['vault_cluster']['enable_backup'] == 'true'
   node.normal['backup']['server_name'] = node['metadata']['vault_cluster']['backup_server']
   node.normal['backup']['role'] = 'vault'
+  if node['metadata']['vault_cluster']['hostname'] && node['metadata']['vault_cluster']['domain']
+    node.normal['backup']['fqdn'] = "#{node['metadata']['vault_cluster']['hostname']}.#{node['metadata']['vault_cluster']['domain']}"
+  else
+    node.normal['backup']['fqdn'] = node['ipaddress']
+  end
   include_recipe 'bareos_server::install_client'
 end
 

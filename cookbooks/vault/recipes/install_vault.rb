@@ -89,7 +89,6 @@ end
 
 # Create SSL certificates only if SSL and certs not provided
 if configure_ssl && !use_provided_cert
-  if use_provided_cert
   vault_certs node['vault']['certs_dir'] do
     ca_common_name 'Vault Root CA'
     server_common_name node['fqdn']

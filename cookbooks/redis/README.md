@@ -5,12 +5,6 @@
 
 ## Description:
 ### Redis is an open-source, in-memory key-value store known for its exceptional speed and performance. Its versatility allows it to be used as a database, a distributed cache, or a message broker in applications requiring low-latency responses. Redis supports various data structures, including strings, hashes, lists, sets, and sorted sets, offering developers flexible solutions for their needs. With features like pub/sub messaging, Lua scripting, persistence, and replication, Redis is widely adopted for diverse use cases such as caching, real-time analytics, and session management.
-# Supported OS images:
-```
-Ubuntu22.04_64-bit
-RHEL8_64-bit
-RHEL9_64-bit
-```
 
 ## Instructions:
 ### After the Redis PaaS service is created:

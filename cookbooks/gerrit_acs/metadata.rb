@@ -1,7 +1,7 @@
 name 'gerrit_acs'
 maintainer ''
 maintainer_email ''
-license 'All Rights Reserved'
+license 'Apache 2.0'
 description 'Installs/Configures gerrit_acs'
 long_description 'Installs/Configures gerrit_acs'
 version '0.2.1'

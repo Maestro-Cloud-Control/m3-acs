@@ -275,6 +275,7 @@ action_class do
       request['Content-Type'] = 'application/json'
       
       response = http.request(request)
+      Chef::Log.debug("Vault KV request URI: #{full_uri}}")
       
       unless response.code == '200'
         raise "Failed to retrieve certificate from Vault KV: #{response.code} - #{response.body}"

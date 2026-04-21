@@ -22,6 +22,7 @@ case "$ACTION" in
         --username "$USER" \
         --password "$PASSWORD" \
         --authenticationDatabase "admin" \
+        --readPreference=secondary \
         --ssl \
         --sslCAFile "$CA_CERT_PATH" \
         --sslPEMKeyFile "$SERVER_CERT_PATH" \
