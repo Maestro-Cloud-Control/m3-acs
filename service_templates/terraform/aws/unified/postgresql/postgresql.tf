@@ -50,6 +50,10 @@ resource "m3_instance" "postgresql-instance" {
     DeploymentType = "mcc-platform-service"
     Environment = "mcc"
   }
+  describe {
+    public_ip  = false
+    public_dns = false
+  }
 }
 
 resource "m3_volume" "data-volume" {
@@ -181,7 +185,6 @@ variable "backup_server" {
   description = "Name of Bareos server where new instance will be registered"
   default     = "mcc-backup-server"
 }
-
 variable "enable_monitoring" {
   description = "Enables integration with specified Backup server"
   default     = false
@@ -189,6 +192,10 @@ variable "enable_monitoring" {
 variable "monitoring_server" {
   description = "Name of Bareos server where new instance will be registered"
   default     = "mcc-monitoring-service"
+}
+variable "enable_audit" {
+  description = "Enables audit logs collection"
+  default     = false
 }
 
 variable "m3_regionName" {

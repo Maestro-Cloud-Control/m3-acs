@@ -1,5 +1,7 @@
-chef-remove CHANGELOG
-=====================
+# corretto-java CHANGELOG
 
-# 0.3.0
-Initial release.
+## [0.3.0] - 2026-06-30
+
+### Added
+
+- Added changelog to cookbook

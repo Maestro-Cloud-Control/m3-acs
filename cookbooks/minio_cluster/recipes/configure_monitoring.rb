@@ -1,6 +1,7 @@
 # Set monitoring attributes for beats agents
 node.normal['monitoring']['server_name'] = node['metadata']['minio_cluster']['monitoring_server']
 node.force_override['monitoring']['service_agent_name'] = "minio"
+node.normal['monitoring']['hostname'] = node['metadata']['minio_cluster']['hostname']
 node.normal['monitoring']['ssl_enabled'] = true
 node.save
 
@@ -26,8 +27,8 @@ template '/etc/heartbeat/monitors.d/minio-health.yml' do
   group 'root'
   mode '0644'
   variables(
-    monitor_id: "minio-health-live-node-#{node_id}",
-    monitor_name: "MinIO Liveness Check Node #{node_id}",
+    monitor_id: "minio-health-http",
+    monitor_name: "MinIO Liveness Check Node",
     schedule: '@every 30s',
     urls: ["#{minio_protocol}://#{hostname}.#{domain}:#{minio_port}/minio/health/live"],
     expected_status: [200],
@@ -46,8 +47,8 @@ template '/etc/heartbeat/monitors.d/minio-ready.yml' do
   group 'root'
   mode '0644'
   variables(
-    monitor_id: "minio-health-ready-node-#{node_id}",
-    monitor_name: "MinIO Readiness Check Node #{node_id}",
+    monitor_id: "minio-health-ready",
+    monitor_name: "MinIO Readiness Check",
     schedule: '@every 30s',
     urls: ["#{minio_protocol}://#{hostname}.#{domain}:#{minio_port}/minio/health/ready"],
     expected_status: [200],

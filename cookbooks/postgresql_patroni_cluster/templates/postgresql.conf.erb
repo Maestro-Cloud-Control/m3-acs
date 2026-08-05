@@ -82,6 +82,10 @@ log_truncate_on_rotation = <%= @log_truncate_on_rotation %>
 log_rotation_age = <%= @log_rotation_age %>
 log_rotation_size = <%= @log_rotation_size %>
 
+pgaudit.log = '<%= @pgaudit_log %>'
+pgaudit.log_directory = '<%= @pgaudit_log_directory %>'
+pgaudit.log_filename = '<%= @pgaudit_log_filename %>'
+
 #------------------------------------------------------------------------------
 # CLIENT CONNECTION DEFAULTS
 #------------------------------------------------------------------------------

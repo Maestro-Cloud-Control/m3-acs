@@ -1,0 +1,7 @@
+Job {
+  Name = "<%= @role_name %>-<%= @client_name %>-daily"
+  Client = "<%= @client_name %>"
+  JobDefs = "<%= @role_name %>-backup-defs"
+  Schedule = "DailySchedule"
+  Pool = Daily
+}

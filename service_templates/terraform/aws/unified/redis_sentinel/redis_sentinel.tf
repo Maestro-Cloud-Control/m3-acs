@@ -31,6 +31,7 @@ resource "m3_instance" "redis_sentinel" {
     "device_name" = "/dev/sda1"
     "volume_size"  = var.root_volume_size
     add_data_volume = var.add_data_volume
+    cluster_size = var.cluster_size
     unique_id = random_id.unique_id.hex
     node_id = tostring(count.index + 1)
     hostname = "${var.hostname}${count.index + 1}"
@@ -38,6 +39,7 @@ resource "m3_instance" "redis_sentinel" {
     configure_ssl = var.configure_ssl
     use_pki_cert = var.use_pki_cert
     vault_service_name = var.vault_service_name
+    setup_haproxy = var.setup_haproxy
     auth_password = var.m3ahe_auth_password
     port = var.m3e_port
     enable_monitoring = var.enable_monitoring
@@ -46,6 +48,46 @@ resource "m3_instance" "redis_sentinel" {
   tags = {
     DeploymentType = "mcc-platform-service"
     Environment = "mcc"
+  }
+  describe {
+    public_ip  = false
+    public_dns = false
+  }
+}
+
+resource "m3_instance" "redis_sentinel_haproxy" {
+  count = var.setup_haproxy ? 1 : 0
+  image = var.OS_image
+  name = "${var.instance_name}-haproxy"
+  region = var.m3_regionName
+  tenant = var.m3_tenantName
+  shape = var.haproxy_shape
+  enable_chef = true
+  key = var.key_name
+  owner = var.m3_owner
+  sub_network = var.haproxy_subnet_id != "" ? var.haproxy_subnet_id : split(",", var.subnet_id)[0]
+  security_groups = split(",", var.security_groups)
+  chef_profile = "redis_sentinel"
+  additional_data = {
+    "device_name" = "/dev/sda1"
+    "volume_size"  = "10"
+    unique_id = random_id.unique_id.hex
+    node_id = "haproxy"
+    auth_password = var.m3ahe_auth_password
+    hostname = var.hostname
+    domain = var.domain
+    configure_ssl = var.configure_ssl
+    setup_haproxy = var.setup_haproxy
+    cluster_size = var.cluster_size
+    port = var.m3e_port
+  }
+  tags = {
+    DeploymentType = "mcc-platform-service"
+    Environment = "mcc"
+  }
+  describe {
+    public_ip  = false
+    public_dns = false
   }
 }
 
@@ -93,6 +135,7 @@ variable "subnet_id" {
   description = "Subnet ID"
   default = "subnet-0164d58d072170dc2"
 }
+
 variable "security_groups" {
   description = "Comma-separated list of security group IDs"
   default     = "sg-098f4950bf2e34dbe"
@@ -139,6 +182,18 @@ variable "vault_service_name" {
   default     = "mcc-vault-server"
 }
 
+variable "setup_haproxy" {
+  description = "Enables load balancing node deployment"
+  default     = false
+}
+variable "haproxy_shape" {
+  description = "HAProxy instance shape"
+  default     = "SMALL"
+}
+variable "haproxy_subnet_id" {
+  description = "Subnet ID for the HAProxy instance. Defaults to the first subnet in subnet_id if empty."
+  default     = ""
+}
 variable "enable_monitoring" {
   description = "Enables integration with specified Backup server"
   default     = true

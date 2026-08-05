@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 ACTION="$1" #restore or backup
 PATH_ARG="$2"
@@ -14,30 +14,104 @@ SERVER_CERT_PATH="<%= @server_cert_path%>"
 
 MONGO_URI="${REPLICA_SET}/${HOSTS}"
 
+COMMON_TOOL_ARGS=(
+  --host "$MONGO_URI"
+  --username "$USER"
+  --password "$PASSWORD"
+  --authenticationDatabase "admin"
+  --ssl
+  --sslCAFile "$CA_CERT_PATH"
+  --sslPEMKeyFile "$SERVER_CERT_PATH"
+)
+
+COMMON_MONGOSH_ARGS=(
+  --host "$MONGO_URI"
+  --username "$USER"
+  --password "$PASSWORD"
+  --authenticationDatabase "admin"
+  --tls
+  --tlsCAFile "$CA_CERT_PATH"
+  --tlsCertificateKeyFile "$SERVER_CERT_PATH"
+  --quiet
+)
+
+list_databases() {
+  mongosh \
+    "${COMMON_MONGOSH_ARGS[@]}" \
+    --eval '
+      db.adminCommand({ listDatabases: 1, nameOnly: true })
+        .databases
+        .map(d => d.name)
+        .filter(name => !["local", "config"].includes(name))
+        .sort()
+        .forEach(name => print(name))
+    '
+}
+
+list_backup_dirs() {
+  find "$PATH_ARG" \
+    -mindepth 1 \
+    -maxdepth 1 \
+    -type d \
+    -exec basename {} \; \
+    | sort \
+    | grep -vE '^(local|config)$' || true
+}
+
 case "$ACTION" in
   backup)
     mkdir -p "$PATH_ARG"
-    mongodump \
-        --host "$MONGO_URI" \
-        --username "$USER" \
-        --password "$PASSWORD" \
-        --authenticationDatabase "admin" \
-        --readPreference=secondary \
-        --ssl \
-        --sslCAFile "$CA_CERT_PATH" \
-        --sslPEMKeyFile "$SERVER_CERT_PATH" \
+
+    echo "Getting database list from source cluster..."
+
+    while IFS= read -r DB_NAME; do
+      [ -z "$DB_NAME" ] && continue
+
+      echo "Backing up database: $DB_NAME"
+
+      # Avoid stale files from previous backups of the same DB.
+      rm -rf -- "$PATH_ARG/$DB_NAME"
+
+      mongodump \
+        "${COMMON_TOOL_ARGS[@]}" \
+        --db "$DB_NAME" \
+        --dumpDbUsersAndRoles \
         --out "$PATH_ARG"
+
+    done < <(list_databases)
+
+    echo "Backup completed: $PATH_ARG"
     ;;
+
   restore)
-    mongorestore \
-      --host "$MONGO_URI" \
-      --username "$USER" \
-      --password "$PASSWORD" \
-      --authenticationDatabase "admin" \
-      --ssl \
-      --sslCAFile "$CA_CERT_PATH" \
-      --sslPEMKeyFile "$SERVER_CERT_PATH" \
-      --drop \
-      "$PATH_ARG"
+    if [ ! -d "$PATH_ARG" ]; then
+      echo "ERROR: backup directory does not exist: $PATH_ARG"
+      exit 1
+    fi
+
+    echo "Scanning backup directory for database subfolders: $PATH_ARG"
+
+    while IFS= read -r DB_NAME; do
+      [ -z "$DB_NAME" ] && continue
+
+      DB_PATH="$PATH_ARG/$DB_NAME"
+
+      echo "Restoring database: $DB_NAME from $DB_PATH"
+
+      mongorestore \
+        "${COMMON_TOOL_ARGS[@]}" \
+        --drop \
+        --db "$DB_NAME" \
+        --restoreDbUsersAndRoles \
+        "$DB_PATH"
+
+    done < <(list_backup_dirs)
+
+    echo "Restore completed from: $PATH_ARG"
+    ;;
+
+  *)
+    echo "Usage: ACTION must be 'backup' or 'restore'"
+    exit 1
     ;;
 esac

@@ -226,3 +226,51 @@ end
 service 'redis' do
   action [:enable, :start]
 end
+
+ruby_block 'build service_secret' do
+  block do
+    require 'base64'
+    require 'json'
+
+    cluster_nodes = node.run_state['redis_cluster_nodes']
+    ssl_dir       = "#{node['redis_sentinel']['config_dir']}/ssl"
+    tls_port      = (port.to_i + 1).to_s
+    active_port   = configure_ssl ? tls_port : port.to_s
+
+    redis_nodes = cluster_nodes.select { |n| n['hostname'] =~ /\d+$/ }.sort_by { |n| n['hostname'] }
+    primary_fqdn = redis_nodes.first['fqdn']
+
+    secrets = {
+      'username'      => 'default',
+      'password'      => node['metadata']['redis_sentinel']['auth_password'],
+      'port'          => active_port,
+      'sentinel_port' => "2#{active_port}",
+      'address'       => primary_fqdn,
+      'address_port'  => "#{primary_fqdn}:#{active_port}",
+    }
+
+    redis_nodes.each_with_index do |n, idx|
+      key = idx == 0 ? 'address' : "address#{idx + 1}"
+      secrets[key] = n['fqdn']
+    end
+
+    if configure_ssl
+      secrets['cacert'] = Base64.strict_encode64(::File.read("#{ssl_dir}/ca.crt"))
+      secrets['cert']   = Base64.strict_encode64(::File.read("#{ssl_dir}/server.crt"))
+      secrets['key']    = Base64.strict_encode64(::File.read("#{ssl_dir}/server.key"))
+    end
+
+    node.run_state['service_secret'] = secrets
+  end
+  only_if { node_id == '1' }
+end
+
+file '/etc/cinc/service_secret.json' do
+  owner     'root'
+  group     'root'
+  mode      '0600'
+  sensitive true
+  content   lazy { JSON.pretty_generate(node.run_state['service_secret']) }
+  action    :create
+  only_if { node_id == '1' }
+end

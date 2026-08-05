@@ -149,6 +149,7 @@ if configure_ssl
       group 'root'
       mode '0644'
       action :create
+      notifies :run, 'execute[reload nginx to apply SSL configuration]', :immediately
     end
   else
     # Generate SSL certificate with single OpenSSL command
@@ -220,4 +221,10 @@ end
 
 systemd_unit 'gitlab-runsvdir.service' do
   action [:enable, :start]
+end
+
+execute "reload nginx to apply SSL configuration" do
+  command "gitlab-ctl restart nginx"
+  action :nothing
+  only_if { configure_ssl }
 end

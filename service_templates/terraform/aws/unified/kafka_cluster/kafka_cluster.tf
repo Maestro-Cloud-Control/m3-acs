@@ -24,7 +24,7 @@ resource "m3_instance" "kafka_cluster" {
   enable_chef = true
   key = var.key_name
   owner = var.m3_owner
-  sub_network = split(",", var.subnet_id)[0]
+  sub_network = length(split(",", var.subnet_id)) > count.index ? split(",", var.subnet_id)[count.index] : split(",", var.subnet_id)[0]
   security_groups = split(",", var.security_groups)
   chef_profile = "kafka_node"
   additional_data = {
@@ -32,6 +32,7 @@ resource "m3_instance" "kafka_cluster" {
     "device_name" = "/dev/sda1"
     "volume_size"  = var.root_volume_size
     add_data_volume = var.add_data_volume
+    cluster_size = var.cluster_size
     unique_id = random_id.unique_id.hex
     node_id = tostring(count.index + 1)
     hostname = "${var.hostname}${count.index + 1}"
@@ -49,6 +50,10 @@ resource "m3_instance" "kafka_cluster" {
   tags = {
     DeploymentType = "mcc-platform-service"
     Environment = "mcc"
+  }
+  describe {
+    public_ip  = false
+    public_dns = false
   }
 }
 

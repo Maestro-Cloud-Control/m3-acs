@@ -105,6 +105,7 @@ EOF
     # Create cluster node token with cluster-node-policy
     vault token create #{tls_option} -policy="cluster-node-policy" --format=json > #{tokens_dir}/cluster_node_token.json
     cat #{tokens_dir}/cluster_node_token.json | grep 'client_token' | awk -F '"' '{print $4}' > #{tokens_dir}/cluster_node_token
+
     touch #{tokens_dir}/.user_configured
   EOH
   only_if { ::File.exist?("#{tokens_dir}/keys") }
@@ -207,6 +208,7 @@ if configure_pki
         allow_subdomains=true \
         allow_bare_domains=true \
         allow_glob_domains=false \
+        require_cn=false \
         allow_ip_sans=true \
         max_ttl=8760h \
         ttl=8760h \
@@ -304,7 +306,7 @@ bash 'Rotate PKI issue token' do
   EOH
   sensitive true
   live_stream false
-  only_if { configure_pki && node_id && ::File.exist?("#{node['vault_cluster_pki']['certs_dir']}/pki/.pki_configured") }
+  only_if { configure_pki && ::File.exist?("#{node['vault_cluster']['certs_dir']}/pki/.pki_configured") }
 end
 
 ruby_block 'Store PKI token in node attributes' do
@@ -315,7 +317,8 @@ ruby_block 'Store PKI token in node attributes' do
         Chef::Log.info("Storing Vault PKI issue token in node attributes")
         node.normal['vault_pki']['vault_service_name'] = node['metadata']['vault_cluster']['vault_service_name']
         node.normal['vault_pki']['token'] = ::File.read(pki_issue_token_file).strip
-        node.normal['vault_pki']['url'] = configure_ssl ? "https://#{vault_dns}:#{port}" : "http://#{vault_dns}:#{port}"
+        pki_dns = configure_pki ? "vault.#{domain}" : vault_dns
+        node.normal['vault_pki']['url'] = configure_ssl ? "https://#{pki_dns}:#{port}" : "http://#{pki_dns}:#{port}"
         node.save
       end
     end

@@ -1,0 +1,60 @@
+global
+    log /dev/log local0
+    log /dev/log local1 notice
+    chroot /var/lib/haproxy
+    stats socket /run/haproxy/admin.sock mode 660 level admin
+    stats timeout 30s
+    user haproxy
+    group haproxy
+    daemon
+
+defaults
+    log     global
+    mode    tcp
+    option  tcplog
+    option  dontlognull
+    timeout connect 10s
+    timeout client  1m
+    timeout server  1m
+    timeout tunnel  3600s
+    retries 3
+
+# HAProxy Statistics
+listen stats
+    bind *:7000
+    mode http
+    stats enable
+    stats uri /stats
+    stats refresh 30s
+    stats show-node
+    stats auth admin:<%= @stats_password %>
+
+# Vault API Frontend
+frontend vault_api
+    bind *:<%= @api_port %>
+    mode tcp
+    option tcplog
+    default_backend vault_api_backend
+
+# HTTP to HTTPS redirect
+frontend vault_http_redirect
+    bind *:80
+    mode http
+    option httplog
+    redirect scheme https code 301
+
+# Vault HTTPS Frontend (443)
+frontend vault_https
+    bind *:443
+    mode tcp
+    option tcplog
+    default_backend vault_api_backend
+
+# Backend for Vault API
+backend vault_api_backend
+    mode tcp
+    balance roundrobin
+    option tcp-check
+<% @vault_nodes.select { |n| n['hostname'] =~ /\d+$/ }.each do |vault_node| %>
+    server <%= vault_node['fqdn'] %> <%= vault_node['ipaddress'] %>:<%= @api_port %> check inter 5s rise 2 fall 3
+<% end %>

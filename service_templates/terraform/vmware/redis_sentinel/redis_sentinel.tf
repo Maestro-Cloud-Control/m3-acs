@@ -26,6 +26,7 @@ resource "m3_instance" "redis_sentinel" {
   chef_profile = "redis_sentinel"
   additional_data = {
     add_data_volume = var.add_data_volume
+    cluster_size = var.cluster_size
     unique_id = random_id.unique_id.hex
     node_id = tostring(count.index + 1)
     hostname = "${var.hostname}${count.index + 1}"
@@ -33,10 +34,39 @@ resource "m3_instance" "redis_sentinel" {
     configure_ssl = var.configure_ssl
     use_pki_cert = var.use_pki_cert
     vault_service_name = var.vault_service_name
+    setup_haproxy = var.setup_haproxy
     auth_password = var.m3ahe_auth_password
     port = var.m3e_port
     enable_monitoring = var.enable_monitoring
     monitoring_server = var.monitoring_server
+  }
+  tags = {
+    DeploymentType = "mcc-platform-service"
+    Environment = "mcc"
+  }
+}
+
+resource "m3_instance" "redis_sentinel_haproxy" {
+  count = var.setup_haproxy ? 1 : 0
+  image = var.OS_image
+  name = "${var.instance_name}-haproxy"
+  region = var.m3_regionName
+  tenant = var.m3_tenantName
+  shape = var.haproxy_shape
+  enable_chef = true
+  key = var.key_name
+  owner = var.m3_owner
+  chef_profile = "redis_sentinel"
+  additional_data = {
+    unique_id = random_id.unique_id.hex
+    node_id = "haproxy"
+    auth_password = var.m3ahe_auth_password
+    hostname = var.hostname
+    domain = "example.com"
+    configure_ssl = var.configure_ssl
+    setup_haproxy = var.setup_haproxy
+    cluster_size = var.cluster_size
+    port = var.m3e_port
   }
   tags = {
     DeploymentType = "mcc-platform-service"
@@ -119,6 +149,14 @@ variable "vault_service_name" {
   default     = "mcc-vault-server"
 }
 
+variable "setup_haproxy" {
+  description = "Enables load balancing node deployment"
+  default     = false
+}
+variable "haproxy_shape" {
+  description = "HAProxy instance shape"
+  default     = "SMALL"
+}
 variable "enable_monitoring" {
   description = "Enables integration with specified Backup server"
   default     = true

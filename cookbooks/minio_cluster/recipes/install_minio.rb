@@ -17,6 +17,7 @@ use_pki_cert = node['metadata']['minio_cluster']['use_pki_cert'] == 'true'
 vault_service_name = node['metadata']['minio_cluster']['vault_service_name']
 api_port = node['metadata']['minio_cluster']['api_port'] || '9000'
 console_port = node['metadata']['minio_cluster']['console_port'] || '9001'
+setup_haproxy = node['metadata']['minio_cluster']['setup_haproxy'] == 'true'
 
 log 'Standard installation...' do
   level :info
@@ -205,6 +206,87 @@ if configure_ssl
   end
 end
 
+# Rotate KES certs if expired (server/client), update KES config, restart KES then MinIO
+ruby_block 'rotate_kes_client_cert_if_expired' do
+  block do
+    require 'openssl'
+
+    client_key_path   = node['minio_cluster']['kes_client']['key_path']
+    client_cert_path  = node['minio_cluster']['kes_client']['crt_path']
+    server_key_path   = node['minio_cluster']['kes']['server_key_path']
+    server_cert_path  = node['minio_cluster']['kes']['server_crt_path']
+    server_tls_path   = node['minio_cluster']['kes_client']['server_tls_path']
+
+    cert_expired_or_missing = lambda do |path|
+      next true unless ::File.exist?(path)
+      OpenSSL::X509::Certificate.new(::File.read(path)).not_after <= Time.now
+    rescue
+      true
+    end
+
+    if cert_expired_or_missing.call(server_cert_path)
+      Chef::Log.info('KES server cert expired/missing, rotating...')
+      ::File.delete(server_key_path)  if ::File.exist?(server_key_path)
+      ::File.delete(server_cert_path) if ::File.exist?(server_cert_path)
+
+      gen_server = shell_out(
+        "/usr/local/bin/kes identity new " \
+        "--key #{server_key_path} " \
+        "--cert #{server_cert_path} " \
+        "--ip \"#{node['minio_cluster']['kes']['server_ip']}\" " \
+        "--dns #{node['minio_cluster']['kes']['server_dns']}"
+      )
+      raise "KES server cert rotation failed: #{gen_server.stderr}" unless gen_server.exitstatus == 0
+
+      shell_out("cp #{server_cert_path} #{server_tls_path}")
+      shell_out("chown #{node['minio_cluster']['user']}:#{node['minio_cluster']['group']} #{server_tls_path}")
+      shell_out("chown #{node['minio_cluster']['kes']['user']}:#{node['minio_cluster']['kes']['group']} #{server_key_path} #{server_cert_path}")
+    end
+
+    if cert_expired_or_missing.call(client_cert_path)
+      Chef::Log.info('KES client cert expired/missing, rotating...')
+      ::File.delete(client_key_path)  if ::File.exist?(client_key_path)
+      ::File.delete(client_cert_path) if ::File.exist?(client_cert_path)
+
+      gen_client = shell_out(
+        "/usr/local/bin/kes identity new " \
+        "--key=#{client_key_path} " \
+        "--cert=#{client_cert_path} " \
+        "#{node['minio_cluster']['kes_client']['name']}"
+      )
+      raise "KES client cert rotation failed: #{gen_client.stderr}" unless gen_client.exitstatus == 0
+
+      shell_out("chown -R #{node['minio_cluster']['user']}:#{node['minio_cluster']['group']} #{node['minio_cluster']['kes_client']['dir']}")
+
+      id_out = shell_out("/usr/local/bin/kes identity of #{client_cert_path}")
+      raise "KES identity read failed: #{id_out.stderr}" unless id_out.exitstatus == 0
+
+      node.run_state['minio_identity'] = id_out.stdout.strip.split.last
+      Chef::Log.info("KES client cert rotated, new identity: #{node.run_state['minio_identity']}")
+    end
+  end
+  only_if do
+    next false unless node['metadata']['minio_cluster']['configure_kes'] == 'true'
+    require 'openssl'
+    client_cert_path = node['minio_cluster']['kes_client']['crt_path']
+    server_cert_path = node['minio_cluster']['kes']['server_crt_path']
+
+    [client_cert_path, server_cert_path].any? do |path|
+      next true unless ::File.exist?(path)
+      OpenSSL::X509::Certificate.new(::File.read(path)).not_after <= Time.now
+    rescue
+      true
+    end
+  end
+  # Re-render KES config with new identity immediately (template will queue KES restart)
+  notifies :create, "template[#{node['minio_cluster']['kes']['server_config_path']}]", :immediately
+  # Ensure KES always restarts when certs are rotated.
+  notifies :restart, 'service[kes]', :delayed
+  # Restart MinIO after KES is back up
+  notifies :restart, 'service[minio]', :delayed
+  action :run
+end
+
 template '/etc/default/minio' do
   source 'minio.erb'
   owner node['minio_cluster']['user']
@@ -331,4 +413,53 @@ if node_id == "1"
     # sensitive true
     not_if { ::File.exist?("/root/adminusercreated") }
   end
+end
+
+ruby_block 'build service_secret' do
+  block do
+    require 'base64'
+    require 'json'
+
+    cluster_nodes = node.run_state['minio_cluster_nodes']
+    protocol = configure_ssl ? 'https' : 'http'
+
+    # Minio nodes: hostname ends with a digit; haproxy node: hostname contains 'haproxy'
+    minio_nodes  = cluster_nodes.select { |n| n['hostname'] =~ /\d+$/ }.sort_by { |n| n['hostname'] }
+    haproxy_node = cluster_nodes.find { |n| n['hostname'] =~ /haproxy/i }
+
+    primary_fqdn = haproxy_node ? haproxy_node['fqdn'] : minio_nodes.first['fqdn']
+
+    secrets = {
+      'username'     => node['metadata']['minio_cluster']['minio_user_name'],
+      'password'     => node['metadata']['minio_cluster']['minio_user_password'],
+      'port'         => api_port,
+      'address'      => primary_fqdn,
+      'address_port' => "#{primary_fqdn}:#{api_port}",
+      'url'          => "#{protocol}://#{primary_fqdn}:#{api_port}",
+    }
+
+    # Add per-node address entries: address (node1), address2 (node2), address3 (node3), ...
+    minio_nodes.each_with_index do |n, idx|
+      key = idx == 0 ? 'address' : "address#{idx + 1}"
+      secrets[key] = n['fqdn']
+    end
+
+    if configure_ssl
+      ca_pem = ::File.read("#{node['minio_cluster']['certs_dir']}/CAs/public.crt")
+      secrets['cacert'] = Base64.strict_encode64(ca_pem)
+    end
+
+    node.run_state['service_secret'] = secrets
+  end
+  only_if { node_id == '1' }
+end
+
+file '/etc/cinc/service_secret.json' do
+  owner     'root'
+  group     'root'
+  mode      '0600'
+  sensitive true
+  content   lazy { JSON.pretty_generate(node.run_state['service_secret']) }
+  action    :create
+  only_if { node_id == '1' }
 end

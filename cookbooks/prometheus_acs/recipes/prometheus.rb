@@ -190,7 +190,7 @@ if ssl_enabled && use_pki_cert
 
   # Retrieve MinIO Let's Encrypt certificate from Vault KV
   vault_certificates domain do
-    certificate_type 'letsencrypt'
+    certificate_type 'external'
     pki_server_uri lazy { node.run_state['vault_pki_url'] }
     access_token lazy { node.run_state['vault_pki_token'] }
     kv_secret_path "*.#{domain.split('.', 2)[1]}"

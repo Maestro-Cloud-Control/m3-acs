@@ -1,6 +1,7 @@
 # Set monitoring attributes for beats agents
 node.normal['monitoring']['server_name'] = node['metadata']['postgresql_patroni_cluster']['monitoring_server']
 node.force_override['monitoring']['service_agent_name'] = "etcd"
+node.normal['monitoring']['hostname'] = node['metadata']['postgresql_patroni_cluster']['hostname']
 node.normal['monitoring']['ssl_enabled'] = true
 
 include_recipe 'elastic_stack_cluster::install_repos'
@@ -23,8 +24,8 @@ template '/etc/heartbeat/monitors.d/etcd-health.yml' do
   group 'root'
   mode '0644'
   variables(
-    monitor_id: "etcd-health-live-node-#{hostname}",
-    monitor_name: "ETCD Liveness Check Node #{hostname}",
+    monitor_id: "etcd-liveness-tcp",
+    monitor_name: "ETCD Liveness Check",
     schedule: '@every 10s',
     urls: ["#{protocol}://#{fqdn}:#{port}/livez"],
     expected_status: [200],

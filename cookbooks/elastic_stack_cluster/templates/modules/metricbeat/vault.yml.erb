@@ -1,0 +1,18 @@
+# Metricbeat Prometheus module — Vault/OpenBao telemetry
+# Scrapes /v1/sys/metrics?format=prometheus
+# Docs: https://www.elastic.co/guide/en/beats/metricbeat/current/metricbeat-module-prometheus.html
+
+- module: prometheus
+  metricsets: ["collector"]
+  period: 10s
+  hosts: ["<%= @ssl_enabled ? 'https' : 'http' %>://<%= @host %>:<%= @port %>"]
+  metrics_path: "/v1/sys/metrics"
+  query:
+    format: prometheus
+  bearer_token_file: "<%= @bearer_token_file %>"
+<% if @ssl_enabled %>
+  ssl.enabled: true
+  ssl.certificate_authorities:
+    - "<%= @ca_cert_path %>"
+  ssl.verification_mode: none
+<% end %>

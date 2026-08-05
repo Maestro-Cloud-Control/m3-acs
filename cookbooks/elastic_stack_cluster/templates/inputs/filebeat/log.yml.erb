@@ -4,7 +4,7 @@
 <% @log_paths.each do |path| -%>
     - <%= path %>
 <% end -%>
-<% if defined?(@json_keys_under_root) && @json_keys_under_root -%>
+<% if @json_keys_under_root -%>
   json.keys_under_root: true
   json.add_error_key: true
 <% end -%>
@@ -19,10 +19,29 @@
     <%= key %>: <%= value %>
 <% end -%>
 <% end -%>
-<% if @event_dataset -%>
+<% if @event_dataset || (@rename_fields && !@rename_fields.empty?) || (@drop_fields && !@drop_fields.empty?) -%>
   processors:
+<% end -%>
+<% if @event_dataset -%>
     - add_fields:
         target: ''
         fields:
           event.dataset: <%= @event_dataset %>
+<% end -%>
+<% if @rename_fields && !@rename_fields.empty? -%>
+    - rename:
+        fields:
+<% @rename_fields.each do |mapping| -%>
+          - from: "<%= mapping['from'] %>"
+            to: "<%= mapping['to'] %>"
+<% end -%>
+        ignore_missing: true
+<% end -%>
+<% if @drop_fields && !@drop_fields.empty? -%>
+    - drop_fields:
+        fields:
+<% @drop_fields.each do |f| -%>
+          - "<%= f %>"
+<% end -%>
+        ignore_missing: true
 <% end -%>

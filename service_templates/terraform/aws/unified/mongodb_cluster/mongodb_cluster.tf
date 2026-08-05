@@ -52,6 +52,10 @@ resource "m3_instance" "mongodb_instance" {
     DeploymentType = "mcc-platform-service"
     Environment = "mcc"
   }
+  describe {
+    public_ip  = false
+    public_dns = false
+  }
 }
 
 resource "m3_volume" "data-volume" {

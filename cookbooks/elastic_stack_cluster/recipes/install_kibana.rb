@@ -1,5 +1,6 @@
 configure_ssl = node['metadata']['elastic_stack_cluster']['configure_ssl'] == 'true'
 configure_as_monitoring_service = node['metadata']['elastic_stack_cluster']['configure_as_monitoring_service'] == 'true'
+enable_self_monitoring = node['metadata']['elastic_stack_cluster']['enable_self_monitoring'] == 'true'
 unique_id = node['metadata']['elastic_stack_cluster']['unique_id']
 node_id = node['metadata']['elastic_stack_cluster']['node_id']
 if node['metadata']['elastic_stack_cluster']['internal_dns'] && !node['metadata']['elastic_stack_cluster']['internal_dns'].empty?
@@ -55,8 +56,8 @@ if configure_ssl && use_pki_cert
     action :create
   end
 
-  # Retrieve Bareos Let's Encrypt certificate from Vault KV
-  vault_certificates "#{hostname}.#{kibana_domain}" do
+  # Retrieve Kibana Let's Encrypt certificate from Vault KV
+  vault_certificates "*.#{kibana_domain}" do
     certificate_type 'external'
     pki_server_uri lazy { node.run_state['vault_pki_url'] }
     access_token lazy { node.run_state['vault_pki_token'] }
@@ -188,6 +189,7 @@ template '/etc/kibana/kibana.yml' do
   variables(
     port: 5601,
     server_host: 'localhost',
+    public_base_url: "https://#{hostname}.#{kibana_domain}",
     elasticsearch_hosts: lazy { node.run_state['elasticsearch_hosts'] },
     configure_ssl: configure_ssl,
     ca_cert_path: configure_ssl ? "#{node['elastic_stack_cluster']['kibana_certs_dir']}/elastic/elastic-stack-ca.crt" : nil,

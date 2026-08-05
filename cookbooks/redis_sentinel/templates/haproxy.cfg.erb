@@ -1,0 +1,75 @@
+global
+    log /dev/log local0
+    log /dev/log local1 notice
+    chroot /var/lib/haproxy
+    stats socket /run/haproxy/admin.sock mode 660 level admin
+    stats timeout 30s
+    user haproxy
+    group haproxy
+    daemon
+
+defaults
+    log     global
+    mode    tcp
+    option  tcplog
+    option  dontlognull
+    timeout connect 10s
+    timeout client  1m
+    timeout server  1m
+    timeout tunnel  3600s
+    retries 3
+
+# HAProxy Statistics
+listen stats
+    bind *:7000
+    mode http
+    stats enable
+    stats uri /stats
+    stats refresh 30s
+    stats show-node
+    stats auth admin:<%= @stats_password %>
+
+# TCP to Redis
+frontend redis_port
+    bind *:<%= @port %>
+    mode tcp
+    option tcplog
+    default_backend redis_backend
+
+# TCP to Redis Sentinel
+frontend sentinel_port
+    bind *:<%= @sentinel_port %>
+    mode tcp
+    option tcplog
+    default_backend sentinel_backend
+
+# Backend for Redis (routes to current master via tcp-check role detection)
+backend redis_backend
+    mode tcp
+    option tcp-check
+<% if @configure_ssl %>
+    default-server check-ssl verify none
+    tcp-check connect ssl
+<% else %>
+    tcp-check connect
+<% end %>
+<% if @auth_password && !@auth_password.empty? %>
+    tcp-check send AUTH\ <%= @auth_password %>\r\n
+    tcp-check expect string +OK
+<% end %>
+    tcp-check send INFO\ replication\r\n
+    tcp-check expect string role:master
+    tcp-check send QUIT\r\n
+    tcp-check expect string +OK
+<% @redis_nodes.select { |n| n['hostname'] =~ /\d+$/ }.each do |node| %>
+    server <%= node['fqdn'] %> <%= node['ipaddress'] %>:<%= @port %> check inter 5s rise 2 fall 3
+<% end %>
+
+# Backend for Redis Sentinel
+backend sentinel_backend
+    mode tcp
+    balance roundrobin
+    option tcp-check
+<% @redis_nodes.select { |n| n['hostname'] =~ /\d+$/ }.each do |node| %>
+    server <%= node['fqdn'] %> <%= node['ipaddress'] %>:<%= @sentinel_port %> check inter 5s rise 2 fall 3
+<% end %>

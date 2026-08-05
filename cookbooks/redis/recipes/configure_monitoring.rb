@@ -1,6 +1,7 @@
 # Set monitoring attributes for beats agents
 node.normal['monitoring']['server_name'] = node['metadata']['redis']['monitoring_server']
 node.force_override['monitoring']['service_agent_name'] = "redis"
+node.normal['monitoring']['hostname'] = node['metadata']['redis']['hostname']
 node.normal['monitoring']['ssl_enabled'] = true
 node.save
 
@@ -33,8 +34,8 @@ template '/etc/heartbeat/monitors.d/redis-tcp.yml' do
   group 'root'
   mode '0644'
   variables(
-    monitor_id: 'redis-tcp-port',
-    monitor_name: 'Redis Port Check',
+    monitor_id: 'redis-tcp',
+    monitor_name: 'Redis Check',
     schedule: '@every 30s',
     hosts: ["#{hostname}.#{domain}:#{service_port}"],
     check_send: nil,

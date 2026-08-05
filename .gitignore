@@ -5,3 +5,4 @@ cookbooks/*/Berksfile.lock
 Berksfile.lock
 *.kitchen*
 .kitchen/*
+.vscode/*

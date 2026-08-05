@@ -82,7 +82,7 @@ bootstrap:
     - host all all 0.0.0.0/0 scram-sha-256
 <% end %>
 
-  post_init: bash -c "psql -c \"CREATE USER <%= @admin_user_name %> WITH SUPERUSER CREATEDB CREATEROLE LOGIN PASSWORD '<%= @admin_user_password %>';\" && psql -c \"CREATE DATABASE <%= @database_name %> OWNER <%= @admin_user_name %>;\""
+  post_init: bash -c "psql -c \"CREATE USER <%= @admin_user_name %> WITH SUPERUSER CREATEDB CREATEROLE LOGIN PASSWORD '<%= @admin_user_password %>';\" && psql -d template1 -c 'CREATE EXTENSION IF NOT EXISTS pgaudit;' && psql -d template1 -c 'CREATE EXTENSION IF NOT EXISTS pgauditlogtofile;' && psql -c \"CREATE DATABASE <%= @database_name %> OWNER <%= @admin_user_name %>;\""
 
 postgresql:
   listen: 0.0.0.0:<%= @postgresql_port %>
@@ -143,6 +143,19 @@ postgresql:
     log_min_duration_statement: <%= node['postgresql']['log_min_duration_statement'] %>
     log_connections: <%= node['postgresql']['log_connections'] %>
     log_disconnections: <%= node['postgresql']['log_disconnections'] %>
+<% if node['postgresql']['pgaudit']['enabled'] %>
+    pgaudit.log: <%= node['postgresql']['pgaudit']['log'] %>
+    pgaudit.log_format: <%= node['postgresql']['pgaudit']['log_format'] %>
+    pgaudit.log_catalog: <%= node['postgresql']['pgaudit']['log_catalog'] %>
+    pgaudit.log_relation: <%= node['postgresql']['pgaudit']['log_relation'] %>
+    pgaudit.log_statement_once: <%= node['postgresql']['pgaudit']['log_statement_once'] %>
+    pgaudit.log_level: <%= node['postgresql']['pgaudit']['log_level'] %>
+    pgaudit.log_directory: <%= node['postgresql']['pgaudit']['log_directory'] %>
+    pgaudit.log_filename: <%= node['postgresql']['pgaudit']['log_filename'] %>
+    pgaudit.log_rotation_age: <%= node['postgresql']['pgaudit']['log_rotation_age'] %>
+    pgaudit.log_rotation_size: <%= node['postgresql']['pgaudit']['log_rotation_size'] %>
+    pgaudit.log_truncate_on_rotation: <%= node['postgresql']['pgaudit']['log_truncate_on_rotation'] %>
+<% end %>    
 <% if @configure_ssl %>
     ssl: <%= node['postgresql']['ssl'] %>
     ssl_cert_file: '<%= node['postgresql']['certs_dir'] %>/server.crt'
