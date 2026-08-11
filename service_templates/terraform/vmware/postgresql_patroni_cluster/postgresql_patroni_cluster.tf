@@ -30,7 +30,7 @@ resource "m3_instance" "postgresql-etcd" {
     unique_id = random_id.unique_id.hex
     node_id = "etcd${count.index + 1}"
     hostname = "${var.etcd_hostname}${count.index + 1}"
-    domain = "example.com"
+    domain = var.domain
     configure_ssl = true
     use_pki_cert = var.use_pki_cert
     vault_service_name = var.vault_service_name
@@ -66,7 +66,7 @@ resource "m3_instance" "postgresql-node" {
     unique_id = random_id.unique_id.hex
     node_id = "psql${count.index + 1}"
     hostname = "${var.postgresql_hostname}${count.index + 1}"
-    domain = "example.com"
+    domain = var.domain
     configure_ssl = true
     use_pki_cert = var.use_pki_cert
     vault_service_name = var.vault_service_name
@@ -79,6 +79,7 @@ resource "m3_instance" "postgresql-node" {
     backup_server = var.backup_server
     enable_monitoring = var.enable_monitoring
     monitoring_server = var.monitoring_server
+    enable_audit = var.enable_audit
     total_nodes = var.etcd_nodes + var.postgresql_nodes + var.haproxy_nodes
   }
   tags = {
@@ -105,7 +106,7 @@ resource "m3_instance" "postgresql-haproxy" {
     unique_id = random_id.unique_id.hex
     node_id = "haproxy${count.index + 1}"
     hostname = "${var.haproxy_hostname}${count.index + 1}"
-    domain = "example.com"
+    domain = var.domain
     configure_ssl = true
     use_pki_cert = var.use_pki_cert
     vault_service_name = var.vault_service_name
@@ -229,6 +230,10 @@ variable "haproxy_hostname" {
   description = "HAProxy hostname prefix"
   default     = "postgresql"
 }
+variable "domain" {
+  description = "Domain that will be used to generate certificates (kafkaN.<domain>)"
+  default     = "service.example.com"
+}
 variable "use_pki_cert" {
   description = "Request certificate from Vault PKI server"
   default     = false
@@ -263,7 +268,7 @@ variable "m3ah_etcd_user_password" {
 
 variable "enable_backup" {
   description = "Enables integration with specified Backup server"
-  default     = true
+  default     = false
 }
 variable "backup_server" {
   description = "Name of Bareos server where new instance will be registered"
@@ -271,11 +276,15 @@ variable "backup_server" {
 }
 variable "enable_monitoring" {
   description = "Enables integration with specified Backup server"
-  default     = true
+  default     = false
 }
 variable "monitoring_server" {
   description = "Name of Bareos server where new instance will be registered"
   default     = "mcc-monitoring-service"
+}
+variable "enable_audit" {
+  description = "Enables audit logs collection"
+  default     = false
 }
 
 variable "m3_regionName" {

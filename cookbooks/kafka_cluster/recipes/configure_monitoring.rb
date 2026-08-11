@@ -1,11 +1,13 @@
 # Set monitoring attributes for beats agents
 node.normal['monitoring']['server_name'] = node['metadata']['kafka_node']['monitoring_server']
 node.force_override['monitoring']['service_agent_name'] = "kafka"
+node.normal['monitoring']['hostname'] = node['metadata']['kafka_node']['hostname']
 node.normal['monitoring']['ssl_enabled'] = true
 
 node_id = node['metadata']['kafka_node']['node_id']
 hostname = node['metadata']['kafka_node']['hostname']
 domain = node['metadata']['kafka_node']['domain']
+configure_ssl = node['metadata']['kafka_node']['configure_ssl'] == 'true'
 configure_schema_registry = node['metadata']['kafka_node']['configure_schema_registry']
 node.save
 
@@ -23,10 +25,15 @@ template '/etc/heartbeat/monitors.d/kafka-tcp.yml' do
   group 'root'
   mode '0644'
   variables(
-    monitor_id: "kafka-tcp-port-node-#{node_id}",
-    monitor_name: "Kafka Port Check #{node_id}",
+    monitor_id: 'kafka-tcp',
+    monitor_name: 'Kafka Check',
     schedule: '@every 10s',
     hosts: ["#{hostname}.#{domain}:9092"],
+    ssl_enabled: configure_ssl,
+    ssl_ca: configure_ssl ? "#{node['kafka']['dir']}/ssl/kafka-ca.crt" : nil,
+    ssl_certificate: configure_ssl ? "#{node['kafka']['dir']}/ssl/kafka.fullchain.crt" : nil,
+    ssl_key: configure_ssl ? "#{node['kafka']['dir']}/ssl/kafka.key" : nil,
+    ssl_verification_mode: 'certificate',
     timeout: '5s'
   )
   notifies :restart, 'service[heartbeat-elastic]', :delayed
@@ -40,10 +47,17 @@ template '/etc/heartbeat/monitors.d/kafka-connect-tcp.yml' do
   group 'root'
   mode '0644'
   variables(
-    monitor_id: "kafka-connect-node-#{node_id}",
-    monitor_name: "Kafka Connect Port Check #{node_id}",
+    monitor_id: "kafka-connect-tcp",
+    monitor_name: "Kafka Connect Check",
     schedule: '@every 10s',
     hosts: ["#{hostname}.#{domain}:8083"],
+    check_send: nil,
+    check_receive: nil,
+    ssl_enabled: configure_ssl,
+    ssl_ca: configure_ssl ? "#{node['kafka']['dir']}/ssl/kafka-ca.crt" : nil,
+    ssl_certificate: configure_ssl ? "#{node['kafka']['dir']}/ssl/kafka.fullchain.crt" : nil,
+    ssl_key: configure_ssl ? "#{node['kafka']['dir']}/ssl/kafka.key" : nil,
+    ssl_verification_mode: 'certificate',
     timeout: '5s'
   )
   notifies :restart, 'service[heartbeat-elastic]', :delayed
@@ -58,10 +72,15 @@ if configure_schema_registry == 'true'
     group 'root'
     mode '0644'
     variables(
-      monitor_id: "kafka-schema-registry-node-#{node_id}",
-      monitor_name: "Kafka Schema Registry Port Check #{node_id}",
+      monitor_id: 'kafka-schema-registry-tcp',
+      monitor_name: 'Kafka Schema Registry Check',
       schedule: '@every 10s',
       hosts: ["#{hostname}.#{domain}:8082"],
+      ssl_enabled: configure_ssl,
+      ssl_ca: configure_ssl ? "#{node['kafka']['dir']}/ssl/kafka-ca.crt" : nil,
+      ssl_certificate: configure_ssl ? "#{node['kafka']['dir']}/ssl/kafka.fullchain.crt" : nil,
+      ssl_key: configure_ssl ? "#{node['kafka']['dir']}/ssl/kafka.key" : nil,
+      ssl_verification_mode: 'certificate',
       timeout: '5s'
     )
     notifies :restart, 'service[heartbeat-elastic]', :delayed

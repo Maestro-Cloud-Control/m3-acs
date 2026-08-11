@@ -1,10 +1,8 @@
-# gits_server CHANGELOG
+# gitlab CHANGELOG
 
-This file is used to list changes made in each version of the gits_server cookbook.
+## [1.0.0] - 2026-06-30
 
-## 0.1.0
-
-Initial release.
+### Changed
 
 - change 0
 - change 1

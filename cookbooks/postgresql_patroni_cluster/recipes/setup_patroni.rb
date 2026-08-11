@@ -130,7 +130,7 @@ execute 'systemctl daemon-reload' do
 end
 
 # Sleep for secondary nodes to allow primary to initialize first
-if %w(psql2 psql3).include?(node_id)
+if node_id != 'psql1'
   Chef::Log.info("Secondary node #{node_id} sleeping 10 seconds to allow primary initialization")
   chef_sleep 'wait for primary initialization' do
     seconds 10

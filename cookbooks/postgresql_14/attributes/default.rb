@@ -39,7 +39,7 @@ end
 # PostgreSQL configuration
 default['postgresql']['port'] = 5432
 default['postgresql']['listen_addresses'] = '0.0.0.0'
-default['postgresql']['max_connections'] = 100
+default['postgresql']['max_connections'] = 200
 default['postgresql']['shared_buffers'] = '256MB'
 default['postgresql']['effective_cache_size'] = '1GB'
 default['postgresql']['maintenance_work_mem'] = '64MB'
@@ -67,12 +67,12 @@ default['postgresql']['hot_standby_feedback'] = 'on'
 
 # Logging
 default['postgresql']['log_destination'] = 'stderr'
-default['postgresql']['logging_collector'] = 'on'
+default['postgresql']['logging_collector'] = 'True'
 default['postgresql']['log_directory'] = '/var/log/postgresql'
-default['postgresql']['log_filename'] = 'postgresql-%Y-%m-%d_%H%M%S.log'
+default['postgresql']['log_filename'] = 'postgresql-%Y-%m-%d.log'
 default['postgresql']['log_file_mode'] = '0600'
-default['postgresql']['log_truncate_on_rotation'] = 'off'
-default['postgresql']['log_rotation_age'] = '12h'
+default['postgresql']['log_truncate_on_rotation'] = 'on'
+default['postgresql']['log_rotation_age'] = '1d'
 default['postgresql']['log_rotation_size'] = '0'
 default['postgresql']['log_min_messages'] = 'warning'
 default['postgresql']['log_min_duration_statement'] = 1000
@@ -84,6 +84,23 @@ default['postgresql']['log_line_prefix'] = '%t [%p]: %u@%d '
 default['postgresql']['log_statement'] = 'ddl'
 default['postgresql']['log_timezone'] = 'Etc/UTC'
 
+# pg_audit configuration
+default['postgresql']['pgaudit']['enabled'] = true
+default['postgresql']['pgaudit']['log'] = 'read, write, ddl, role, misc'
+default['postgresql']['pgaudit']['log_format'] = 'json'
+default['postgresql']['pgaudit']['log_catalog'] = 'off'
+default['postgresql']['pgaudit']['log_level'] = 'log'
+default['postgresql']['pgaudit']['log_relation'] = 'on'
+default['postgresql']['pgaudit']['log_statement_once'] = 'off'
+
+# pgauditlogtofile configuration
+default['postgresql']['pgaudit']['log_directory'] = '/var/log/postgresql/audit'
+default['postgresql']['pgaudit']['log_filename'] = 'audit-%Y-%m-%d.log'
+default['postgresql']['pgaudit']['log_rotation_age'] = '1d'
+default['postgresql']['pgaudit']['log_rotation_size'] = '100MB'
+default['postgresql']['pgaudit']['log_truncate_on_rotation'] = 'on'
+
 # Performance tuning
 default['postgresql']['random_page_cost'] = 1.1
 default['postgresql']['effective_io_concurrency'] = 200
+default['postgresql']['shared_preload_libraries'] = 'pg_stat_statements, pgaudit, pgauditlogtofile'

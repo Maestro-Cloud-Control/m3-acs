@@ -1,10 +1,12 @@
 # Set monitoring attributes for beats agents
 node.normal['monitoring']['server_name'] = node['metadata']['kafka']['monitoring_server']
 node.force_override['monitoring']['service_agent_name'] = "kafka"
+node.normal['monitoring']['hostname'] = node['metadata']['kafka']['hostname']
 node.normal['monitoring']['ssl_enabled'] = true
 
 hostname = node['metadata']['kafka']['hostname']
 domain = node['metadata']['kafka']['domain']
+configure_ssl = node['metadata']['kafka']['configure_ssl'] == 'true'
 
 node.save
 
@@ -22,10 +24,13 @@ template '/etc/heartbeat/monitors.d/kafka-tcp.yml' do
   group 'root'
   mode '0644'
   variables(
-    monitor_id: "kafka-tcp-port",
-    monitor_name: "Kafka Port Check",
+    monitor_id: 'kafka-tcp',
+    monitor_name: 'Kafka Check',
     schedule: '@every 30s',
     hosts: ["#{hostname}.#{domain}:9092"],
+    ssl_enabled: configure_ssl,
+    ssl_ca: configure_ssl ? "#{node['kafka']['certs_dir']}/kafka-ca.crt" : nil,
+    ssl_verification_mode: 'certificate',
     timeout: '5s'
   )
   notifies :restart, 'service[heartbeat-elastic]', :delayed

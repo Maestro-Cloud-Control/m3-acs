@@ -1,0 +1,52 @@
+# Managed by Chef (eporch2::logrotate_unit) — DO NOT EDIT MANUALLY
+<% @log_paths.each do |path| -%>
+<%= path %>
+<% end -%>
+{
+<% if @size %>
+    size <%= @size %>
+<% elsif @frequency %>
+    <%= @frequency %>
+<% end -%>
+    rotate <%= @rotate %>
+<% if @compress %>
+    compress
+<% end -%>
+<% if @compress && @delaycompress %>
+    delaycompress
+<% end -%>
+<% if @missingok %>
+    missingok
+<% end -%>
+<% if @notifempty %>
+    notifempty
+<% end -%>
+<% if @copytruncate %>
+    copytruncate
+<% end -%>
+<% if @dateext %>
+    dateext
+<% end -%>
+<% if @dateext && @dateformat %>
+    dateformat <%= @dateformat %>
+<% end -%>
+<% if @create && !@copytruncate %>
+    create <%= @mode %> <%= @owner %> <%= @group %>
+<% end -%>
+<% if @su_user && @su_group %>
+    su <%= @su_user %> <%= @su_group %>
+<% end -%>
+<% if @sharedscripts %>
+    sharedscripts
+<% end -%>
+<% if @prerotate %>
+    prerotate
+        <%= @prerotate.strip.gsub("\n", "\n        ") %>
+    endscript
+<% end -%>
+<% if @postrotate %>
+    postrotate
+        <%= @postrotate.strip.gsub("\n", "\n        ") %>
+    endscript
+<% end -%>
+}

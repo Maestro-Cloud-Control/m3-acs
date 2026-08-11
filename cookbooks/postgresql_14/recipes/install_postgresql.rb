@@ -87,6 +87,13 @@ case node['platform_family']
     action :install
   end
 
+  if node['postgresql']['pgaudit']['enabled'] == true
+    # Install PostgreSQL audit packages
+    package ["postgresql-#{pg_version}-pgaudit", "postgresql-#{pg_version}-pgauditlogtofile"] do
+      action :install
+    end
+  end
+
 when 'debian', 'ubuntu'
   apt_update 'update' do
     action :update
@@ -118,10 +125,12 @@ when 'debian', 'ubuntu'
     action :create
   end
 
-  # Install PostgreSQL server and client
+  # Install PostgreSQL server, client, and pg_audit extensions
   packages = [
     "postgresql-#{pg_version}",
-    "postgresql-client-#{pg_version}"
+    "postgresql-client-#{pg_version}",
+    "postgresql-#{pg_version}-pgaudit",
+    "postgresql-#{pg_version}-pgauditlogtofile"
   ]
   package packages do
     action :install

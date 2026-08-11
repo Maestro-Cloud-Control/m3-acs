@@ -9,6 +9,8 @@ configure_ssl = true
 monitoring_server_name = node['monitoring']['server_name']
 service_agent_name = node['monitoring']['service_agent_name']
 service_agent_name = node['hostname'] if service_agent_name.nil? || service_agent_name.empty?
+hostname = node['monitoring']['hostname']
+hostname = service_agent_name if hostname.nil? || hostname.empty?
 
 # Check if this is self-monitoring (part of elastic_stack_cluster)
 is_cluster_node = node['metadata']['elastic_stack_cluster'] && node['metadata']['elastic_stack_cluster']['unique_id']
@@ -26,7 +28,6 @@ ruby_block 'fetch_beats_elasticsearch_config' do
     
     until monitoring_node || tries >= 30
       Chef::Log.info "Searching for monitoring server: #{monitoring_server_name}..."
-      sleep 10
       tries += 1
       
       result = query.search(:node, "monitoring_server_name:#{monitoring_server_name} AND monitoring_server_configured:true")
@@ -41,6 +42,7 @@ ruby_block 'fetch_beats_elasticsearch_config' do
       end
 
       break if monitoring_node
+      sleep 5
     end
     
     raise "Could not fetch Beats data from monitoring server: #{monitoring_server_name}" unless monitoring_node
@@ -98,7 +100,7 @@ template '/etc/metricbeat/metricbeat.yml' do
     ca_cert_path: configure_ssl ? '/etc/metricbeat/certs/ca.crt' : nil,
     beats_user: 'beats_writer',
     beats_password: lazy { node.run_state['beats_password'] },
-    beat_name: "#{service_agent_name}-#{node['ipaddress']}",
+    beat_name: "#{hostname}-#{node['ipaddress']}",
     service_agent_name: service_agent_name,
     tags: is_cluster_node ? ['self-monitoring'] : []
   )

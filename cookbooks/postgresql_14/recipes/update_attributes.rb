@@ -1,6 +1,10 @@
 version = node['metadata']['postgresql']['postgresql_version'] || '14'
 node.override['postgresql']['version'] = version
 
+if node['metadata']['postgresql']['enable_audit'] == 'true'
+  node.override['postgresql']['pgaudit']['enabled'] = true
+end
+
 case node['platform_family']
 when 'debian', 'ubuntu'
   node.override['postgresql']['pgsql_dir'] = '/var/lib/postgresql'

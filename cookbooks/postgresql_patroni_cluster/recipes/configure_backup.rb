@@ -6,8 +6,8 @@
 # Script connects via Unix socket (peer authentication) as the postgres OS user.
 # Must be executed with sudo privileges.
 
-cookbook_file '/usr/bin/pgsql_backup_restore' do
-  source 'pgsql_backup_restore.sh'
+cookbook_file '/etc/cinc/pgsql_backup_restore.sh' do
+  source 'pgsql_backup.sh'
   owner 'root'
   group 'root'
   mode '0700'

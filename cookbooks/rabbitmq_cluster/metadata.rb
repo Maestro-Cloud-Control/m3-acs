@@ -1,0 +1,11 @@
+name 'rabbitmq_cluster'
+maintainer 'The Authors'
+maintainer_email 'you@example.com'
+license 'Apache 2.0'
+description 'Installs/Configures RabbitMQ Cluster'
+version '1.0.1'
+chef_version '>= 16.0'
+
+depends 'eporch2'
+depends 'bareos_server'
+depends 'elastic_stack_cluster'

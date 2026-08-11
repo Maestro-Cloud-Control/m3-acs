@@ -94,9 +94,6 @@ bash 'generate_minio_kes_client_certs' do
     # Extract API key
     grep "API key:" /tmp/minio-client-identity -C 2 | tail -n1 | awk '{print $1}' > #{node['minio_cluster']['kes_client']['api_key_file_path']}
     
-    # Extract identity and save to node file
-    /usr/local/bin/kes identity of #{node['minio_cluster']['kes_client']['crt_path']} | tail -n 1 | awk '{print $1}' > /etc/kes/minio_identity.txt
-    
     # Copy KES server cert for MinIO client
     cp #{node['minio_cluster']['kes']['server_crt_path']} #{node['minio_cluster']['kes_client']['server_tls_path']}
     
@@ -111,12 +108,17 @@ bash 'generate_minio_kes_client_certs' do
   notifies :restart, 'service[kes]', :delayed
 end
 
-# Read MinIO identity for KES config
+# Read MinIO identity for KES config (computed from cert on every run)
 ruby_block 'read_minio_identity' do
   block do
-    if ::File.exist?('/etc/kes/minio_identity.txt')
-      minio_identity = ::File.read('/etc/kes/minio_identity.txt').strip
-      node.run_state['minio_identity'] = minio_identity
+    cert_path = node['minio_cluster']['kes_client']['crt_path']
+    if ::File.exist?(cert_path)
+      result = shell_out("/usr/local/bin/kes identity of #{cert_path}")
+      if result.exitstatus == 0
+        # Use .split.last to get the hash regardless of whether the output
+        # is "<hash>" or "Identity: <hash>" (changed in 2025 KES releases)
+        node.run_state['minio_identity'] = result.stdout.strip.split.last
+      end
     end
   end
   action :run
@@ -185,5 +187,5 @@ end
 
 # Enable and start KES service
 service 'kes' do
-  action [:enable, :start]
+  action [:enable, :restart]
 end

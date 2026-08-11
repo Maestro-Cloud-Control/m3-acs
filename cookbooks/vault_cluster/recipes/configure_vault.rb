@@ -174,6 +174,23 @@ if configure_ssl && !use_provided_cert
   end
 end
 
+# Create audit log directory and pre-create audit.log with correct ownership
+# Vault must be able to write to this file from the very first start
+directory node['vault_cluster']['log_dir'] do
+  owner node['vault_cluster']['user']
+  group node['vault_cluster']['group']
+  mode '0750'
+  recursive true
+  action :create
+end
+
+file "#{node['vault_cluster']['log_dir']}/audit.log" do
+  owner node['vault_cluster']['user']
+  group node['vault_cluster']['group']
+  mode '0640'
+  action :create_if_missing
+end
+
 template "#{node['vault_cluster']['config_dir']}/config.hcl" do
   source 'config.hcl.erb'
   owner node['vault_cluster']['user']
@@ -192,7 +209,8 @@ template "#{node['vault_cluster']['config_dir']}/config.hcl" do
     node_id: node['metadata']['vault_cluster']['node_id'],
     protocol: configure_ssl ? "https" : "http",
     node_dns: configure_ssl ? vault_dns : node['fqdn'],
-    node_ip: node['ipaddress']
+    node_ip: node['ipaddress'],
+    unauthenticated_metrics_access: node['vault_cluster']['unauthenticated_metrics_access']
   )
   action :create
   not_if { File.exist?("#{node['vault_cluster']['config_dir']}/config.hcl") }

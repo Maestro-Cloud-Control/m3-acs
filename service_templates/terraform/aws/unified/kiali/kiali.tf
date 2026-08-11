@@ -28,14 +28,14 @@ resource "m3_instance" "kiali_instance" {
   additional_data = {
     "device_name" = "/dev/sda1"
     "volume_size" = var.root_volume_size
-    cluster_name = var.cluster_name
-    server_address = var.cluster_server_address
-    tls_enabled = var.cluster_tls_enabled
-    ca_cert = var.cluster_ca_cert
-    token = var.cluster_access_token
+    configure_ssl = var.configure_ssl
+    use_pki_cert = var.use_pki_cert
+    vault_service_name = var.vault_service_name
+    admin_user_password = var.m3ahe_admin_user_password
     prometheus_url = var.prometheus_url
     prometheus_admin_username = var.prometheus_admin_username
     prometheus_admin_password = var.prometheus_admin_password
+    provided_kubeconfig = var.provided_kubeconfig
   }
   tags = {
     DeploymentType = "mcc-platform-service"
@@ -71,9 +71,30 @@ variable "root_volume_size" {
   default     = "10"
 }
 
+variable "hostname" {
+  description = "Hostname of instance"
+  default     = "kiali"
+}
 variable "domain" {
   description = "Domain name for instance"
   default     = "service.example.com"
+}
+variable "configure_ssl" {
+  description = "Enable SSL mechanisms for created service"
+  default     = false
+}
+variable "use_pki_cert" {
+  description = "Request certificate from Vault PKI server"
+  default     = false
+}
+variable "vault_service_name" {
+  description = "Name of Vault certification server"
+  default     = "mcc-vault-server"
+}
+
+variable "m3ahe_admin_user_password" {
+  description = "Password for login to the service"
+  sensitive   = true
 }
 
 variable "prometheus_url" {
@@ -89,24 +110,8 @@ variable "prometheus_admin_password" {
   sensitive   = "true"
 }
 
-variable "cluster_name" {
-  description = "Cluster name"
-  sensitive   = "true"
-}
-variable "cluster_server_address" {
-  description = "Cluster server address"
-  sensitive   = "true"
-}
-variable "cluster_tls_enabled" {
-  description = "Cluster tls connection enabled"
-  sensitive   = "true"
-}
-variable "cluster_ca_cert" {
-  description = "CA cert for cluster connection"
-  sensitive   = "true"
-}
-variable "cluster_access_token" {
-  description = "SA token for cluster accces"
+variable "provided_kubeconfig" {
+  description = "K8s kubeconfig encoded with base64 -w0"
   sensitive   = "true"
 }
 

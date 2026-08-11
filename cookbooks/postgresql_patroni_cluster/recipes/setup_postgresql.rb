@@ -7,6 +7,14 @@
 version = node['metadata']['postgresql_patroni_cluster']['postgresql_version'] || '14'
 node.override['postgresql']['version'] = version
 
+if node['metadata'] && node['metadata']['postgresql'] && node['metadata']['postgresql']['enable_audit'] == 'true'
+  node.override['postgresql']['pgaudit']['enabled'] = true
+end
+
+if node['metadata']['postgresql_patroni_cluster']['postgresql_version'].to_i >= 15
+  node.override['postgresql']['log_destination'] = 'jsonlog'
+end
+
 case node['platform_family']
 when 'debian', 'ubuntu'
   node.override['postgresql']['pgsql_dir'] = '/var/lib/postgresql'
@@ -67,6 +75,17 @@ if node['metadata']['postgresql_patroni_cluster']['add_data_volume'] == 'true'
   end
 end
 
+# Create audit log directory for pg_audit
+if node['postgresql']['pgaudit']['enabled']
+  directory node['postgresql']['pgaudit']['log_directory'] do
+    owner node['postgresql']['user']
+    group node['postgresql']['group']
+    mode '0755'
+    recursive true
+    action :create
+  end
+end
+
 case node['platform_family']
   when 'rhel', 'fedora'
     # Add PostgreSQL repository for selected version
@@ -99,7 +118,7 @@ case node['platform_family']
   end
 
   # Install PostgreSQL server and client (versioned packages)
-  package ["postgresql#{version}-server", "postgresql#{version}", "postgresql#{version}-contrib"] do
+  package ["postgresql#{version}-server", "postgresql#{version}", "postgresql#{version}-contrib", "postgresql-#{version}-pgaudit", "postgresql-#{version}-pgauditlogtofile"] do
     action :install
   end
 
@@ -134,7 +153,7 @@ when 'debian', 'ubuntu'
     action :add
   end
 
-  package ["postgresql-#{version}", "postgresql-client-#{version}"] do
+  package ["postgresql-#{version}", "postgresql-client-#{version}", "postgresql-#{version}-pgaudit", "postgresql-#{version}-pgauditlogtofile"] do
     action :install
   end
 end
@@ -155,7 +174,7 @@ ruby_block 'populate_haproxy_cluster_data' do
     cluster_nodes = node.run_state['ppc_cluster_nodes']
 
     # Build haproxy members list from nodes where hostname contains 'postgresql'
-    haproxy_nodes = cluster_nodes.select { |n| n['hostname'] =~ /postgresql/i }.map do |n|
+    haproxy_nodes = cluster_nodes.select { |n| n['node_id'] =~ /haproxy/i }.map do |n|
       node_hostname = n['hostname']
       node_domain = n['domain'] || domain
       "#{node_hostname}.#{node_domain}"
@@ -181,9 +200,8 @@ if configure_ssl
     end
 
     # Retrieve PostgreSQL mTLS certificate from Vault PKI
-    vault_certificates "postgresql-server#{node_id}.#{domain}" do
+    vault_certificates "#{hostname}.#{domain}" do
       certificate_type 'mtls'
-      # fqdn "#{hostname}.#{domain}"
       disable_common_name true
       alt_names lazy { ["#{hostname}.#{domain}", "patroni", "replicator", "postgres", "localhost", "metricbeat"] + node.run_state['haproxy_nodes'] }
       pki_server_uri lazy { node.run_state['vault_pki_url'] }
@@ -199,7 +217,7 @@ if configure_ssl
     end
 
     # Retrieve PostgreSQL mTLS certificate from Vault PKI
-    vault_certificates "postgresql-replication-#{node_id}.#{domain}" do
+    vault_certificates "postgresql-replication-#{hostname}.#{domain}" do
       certificate_type 'mtls'
       fqdn "replicator"
       alt_names ["replicator"]
@@ -216,7 +234,7 @@ if configure_ssl
     end
 
     # Retrieve PostgreSQL mTLS certificate for postgres user from Vault PKI
-    vault_certificates "postgresql-client-postgres-#{node_id}.#{domain}" do
+    vault_certificates "postgresql-client-postgres-#{hostname}.#{domain}" do
       certificate_type 'mtls'
       fqdn "postgres"
       alt_names ["postgres"]
@@ -233,7 +251,7 @@ if configure_ssl
     end
 
     # Retrieve PostgreSQL mTLS certificate for admin user from Vault PKI
-    vault_certificates "postgresql-client-#{admin_user_name}-#{node_id}.#{domain}" do
+    vault_certificates "postgresql-client-#{admin_user_name}-#{hostname}.#{domain}}" do
       certificate_type 'mtls'
       fqdn admin_user_name
       alt_names [admin_user_name]
@@ -401,10 +419,9 @@ end
 # Convert admin user key to DER format (must be a proper resource, not nested in ruby_block)
 execute "convert_#{admin_user_name}_key_to_der" do
   command "openssl rsa -in #{node['postgresql']['certs_dir']}/#{admin_user_name}.key -outform DER -out #{node['postgresql']['certs_dir']}/#{admin_user_name}.der"
-  not_if File.exist?("#{node['postgresql']['certs_dir']}/#{admin_user_name}.der")
-  only_if { configure_ssl }
+  not_if { ::File.exist?("#{node['postgresql']['certs_dir']}/#{admin_user_name}.der") }
+  only_if { configure_ssl && node_id == 'psql1' }
   action :run
-  only_if { node_id == 'psql1' }
 end
 
 # Build service_secret hash at converge time so cert files written earlier in this
@@ -432,12 +449,17 @@ ruby_block 'build postgresql service_secret' do
       ca_pem   = ::File.read("#{node['postgresql']['certs_dir']}/server.crt")
       cert_pem = ::File.read("#{node['postgresql']['certs_dir']}/#{admin_user_name}.crt")
       key_pem  = ::File.read("#{node['postgresql']['certs_dir']}/#{admin_user_name}.key")
-      key_der  = ::File.read("#{node['postgresql']['certs_dir']}/#{admin_user_name}.der")
+      key_path = "#{node['postgresql']['certs_dir']}/#{admin_user_name}.key"
 
+      pkcs8_cmd = Mixlib::ShellOut.new("openssl pkcs8 -topk8 -nocrypt -outform DER -in #{key_path}")
+      pkcs8_cmd.run_command
+      pkcs8_cmd.error!
+      key_der_pkcs8 = pkcs8_cmd.stdout
+       
       secrets['cacert']  = Base64.strict_encode64(ca_pem)
       secrets['cert']    = Base64.strict_encode64(cert_pem)
       secrets['key']     = Base64.strict_encode64(key_pem)
-      secrets['key_der'] = Base64.strict_encode64(key_der)
+      secrets['key_der'] = Base64.strict_encode64(key_der_pkcs8)
     end
     node.run_state['postgresql_service_secret'] = secrets
   end

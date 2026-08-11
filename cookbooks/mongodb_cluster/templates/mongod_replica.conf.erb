@@ -4,6 +4,12 @@ systemLog:
   destination: file
   path: "<%= @log_dir %>/mongod.log"
   logAppend: true
+<% if @audit_enabled %>
+auditLog:
+  destination: file
+  format: JSON
+  path: "<%= @log_dir %>/mongod-audit.log"
+<% end %> 
 net:
   bindIp: <%= @bind_ip %>
   port: <%= @port %>

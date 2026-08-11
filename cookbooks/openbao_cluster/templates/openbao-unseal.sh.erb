@@ -1,0 +1,55 @@
+#!/bin/bash
+
+export VAULT_SKIP_VERIFY=true
+
+<% if @tls_option.nil? || @tls_option.to_s.strip.length < 1 %>
+export VAULT_ADDR='http://127.0.0.1:8200'
+<% end %>
+
+echo "Waiting for openbao service to be ready..."
+attempt=0
+max_attempts=60
+until bao status <%= @tls_option %> 2>&1 | grep -E "(Sealed|Initialized)" > /dev/null; do
+  attempt=$((attempt + 1))
+  if [ $attempt -ge $max_attempts ]; then
+    echo "ERROR: openbao service failed to start within 5 minutes"
+    echo "Last openbao status output:"
+    bao status 2>&1 || echo "bao status command failed"
+    exit 1
+  fi
+  echo "openbao service not ready yet, waiting... (attempt $attempt/$max_attempts)"
+  sleep 5
+done
+echo "openbao service is ready"
+
+# Check if openbao is already unsealed
+echo "Checking openbao seal status..."
+if bao status <%= @tls_option %> | grep -q "Sealed.*false"; then
+  echo "openbao is already unsealed"
+  exit 0
+elif bao status <%= @tls_option %> | grep -q "Sealed.*true"; then
+  echo "openbao is sealed, proceeding with unseal process..."
+else
+  echo "Unable to determine openbao seal status"
+  bao status <%= @tls_option %>
+  exit 1
+fi
+
+<% if @keys_file %>
+# Unseal openbao with keys from file
+if [ -f "<%= @keys_file %>" ]; then
+  grep "^Unseal Key" <%= @keys_file %> | awk -F': ' '{print $2}' | while read key; do
+    bao operator unseal <%= @tls_option %> "$key" > /dev/null
+  done
+else
+  echo "Keys file not found: <%= @keys_file %>"
+  exit 1
+fi
+<% else %>
+# Unseal openbao (you'll need to add your unseal keys here)
+# bao operator unseal <key1>
+# bao operator unseal <key2>
+# bao operator unseal <key3>
+<% end %>
+
+echo "openbao unseal process completed"

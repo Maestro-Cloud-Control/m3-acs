@@ -61,6 +61,10 @@ resource "m3_instance" "minio_cluster" {
     DeploymentType = "mcc-platform-service"
     Environment = "mcc"
   }
+  describe {
+    public_ip  = false
+    public_dns = false
+  }
 }
 
 resource "m3_instance" "minio_cluster_haproxy" {
@@ -74,7 +78,7 @@ resource "m3_instance" "minio_cluster_haproxy" {
   key = var.key_name
   owner = var.m3_owner
   chef_profile = "minio_cluster"
-  sub_network = split(",", var.subnet_id)[0]
+  sub_network = var.haproxy_subnet_id != "" ? var.haproxy_subnet_id : split(",", var.subnet_id)[0]
   security_groups = split(",", var.security_groups)
   additional_data = {
     "device_name" = "/dev/sda1"
@@ -126,8 +130,12 @@ variable "key_name" {
   description = "key_name"
 }
 variable "subnet_id" {
-  description = "Comma-separated list of subnet IDs (subnet1 or subnet1,subnet2,subnet3,subnet4)"
+  description = "Comma-separated list of subnet IDs, one per cluster node (subnet1 or subnet1,subnet2,subnet3,subnet4)"
   default     = "subnet-0164d58d072170dc2"
+}
+variable "haproxy_subnet_id" {
+  description = "Subnet ID for the HAProxy instance. Defaults to the first subnet in subnet_id if empty."
+  default     = ""
 }
 variable "security_groups" {
   description = "Comma-separated list of security group IDs"

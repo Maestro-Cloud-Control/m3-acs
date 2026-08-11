@@ -3,6 +3,7 @@
 # Kibana server settings
 server.port: <%= @port %>
 server.host: <%= @server_host %>
+server.publicBaseUrl: <%= @public_base_url %>
 
 # Elasticsearch connection settings
 <% if @elasticsearch_hosts && @elasticsearch_hosts.any? -%>

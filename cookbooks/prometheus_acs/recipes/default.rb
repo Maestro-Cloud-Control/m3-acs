@@ -16,6 +16,6 @@ end
 
 
 include_recipe 'prometheus_acs::prometheus'
-if node['metadata']['prometheus']['enable_ssl'] == 'true'
+if node['metadata']['prometheus']['configure_ssl'] == 'true'
   include_recipe 'prometheus_acs::ssl'
 end

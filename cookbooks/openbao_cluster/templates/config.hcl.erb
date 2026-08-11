@@ -1,0 +1,35 @@
+ui                = true
+
+listener "tcp" {
+  address         = "<%= @bind_address %>:<%= @api_port %>"
+  <% if @ssl_enabled %>
+  tls_disable     = 0
+  tls_cert_file   = "<%= @tls_cert_file %>"
+  tls_key_file    = "<%= @tls_key_file %>"
+  tls_min_version = "<%= @tls_min_version %>"
+  <% else %>
+  tls_disable     = 1
+  <% end %>
+}
+
+storage "raft" {
+  path            = "<%= @data_path %>"
+  node_id         = "<%= @node_id %>"
+}
+
+api_addr          = "<%= @protocol %>://<%= @node_dns %>:<%= @api_port %>"
+cluster_addr      = "<%= @protocol %>://<%= @node_dns %>:<%= @cluster_port %>"
+
+telemetry {
+  prometheus_retention_time          = "15s"
+  disable_hostname                   = false
+  unauthenticated_metrics_access     = <%= @unauthenticated_metrics_access %>
+}
+
+audit "file" "default" {
+  description = "Default audit device"
+  options = {
+    file_path = "<%= @audit_log_path %>"
+    log_raw   = "false"
+  }
+}

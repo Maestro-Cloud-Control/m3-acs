@@ -1,6 +1,7 @@
 # Set monitoring attributes for beats agents
 node.normal['monitoring']['server_name'] = node['metadata']['redis_sentinel']['monitoring_server']
 node.force_override['monitoring']['service_agent_name'] = "redis"
+node.normal['monitoring']['hostname'] = node['metadata']['redis_sentinel']['hostname']
 node.normal['monitoring']['ssl_enabled'] = true
 node.save
 
@@ -16,7 +17,7 @@ fqdn = "#{hostname}.#{domain}"
 node_id = node['metadata']['redis_sentinel']['node_id']
 configure_ssl = node['metadata']['redis_sentinel']['configure_ssl'] == 'true'
 service_port = configure_ssl ? "#{node['metadata']['redis_sentinel']['port'].to_i + 1}" : node['metadata']['redis_sentinel']['port']
-sentinel_port = node['metadata']['redis_sentinel']['sentinel_port'] || '26379'
+sentinel_port = "2#{service_port.to_i}"
 
 log "Redis monitoring SSL configuration: configure_ssl=#{configure_ssl}, port=#{service_port}" do
   level :info
@@ -30,8 +31,8 @@ template '/etc/heartbeat/monitors.d/redis-tcp.yml' do
   group 'root'
   mode '0644'
   variables(
-    monitor_id: "redis-node-#{node_id}",
-    monitor_name: "Redis Port Check Node #{node_id}",
+    monitor_id: 'redis-tcp',
+    monitor_name: 'Redis Check',
     schedule: '@every 10s',
     hosts: ["#{fqdn}:#{service_port}"],
     ssl_enabled: configure_ssl,
@@ -52,10 +53,15 @@ template '/etc/heartbeat/monitors.d/sentinel-tcp.yml' do
   group 'root'
   mode '0644'
   variables(
-    monitor_id: "redis-sentinel-node-#{node_id}",
-    monitor_name: "Redis Sentinel Port Check Node #{node_id}",
+    monitor_id: 'redis-sentinel-tcp',
+    monitor_name: 'Redis Sentinel Check',
     schedule: '@every 10s',
     hosts: ["#{fqdn}:#{sentinel_port}"],
+    ssl_enabled: configure_ssl,
+    ssl_ca: configure_ssl ? '/etc/redis/ssl/ca.crt' : nil,
+    ssl_certificate: configure_ssl ? '/etc/redis/ssl/server.crt' : nil,
+    ssl_key: configure_ssl ? '/etc/redis/ssl/server.key' : nil,
+    ssl_verification_mode: 'certificate',
     timeout: '5s'
   )
   notifies :restart, 'service[heartbeat-elastic]', :delayed
@@ -102,6 +108,7 @@ template '/etc/metricbeat/modules.d/redis.yml' do
   mode '0644'
   force_unlink true
   variables(
+    host: fqdn,
     port: service_port,
     password: node['metadata']['redis_sentinel']['auth_password'],
     ssl_enabled: configure_ssl,

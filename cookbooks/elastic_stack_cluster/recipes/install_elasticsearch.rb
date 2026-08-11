@@ -156,6 +156,19 @@ if configure_ssl && use_pki_cert
     end
     action :run
   end
+
+  # Create fullchain certificate combining server cert and CA cert for Java SSL validation
+  file "#{node['elastic_stack_cluster']['certs_dir']}/elastic-stack.fullchain.crt" do
+    content lazy {
+      cert = ::File.read("#{node['elastic_stack_cluster']['certs_dir']}/elastic-stack.crt")
+      ca = ::File.read("#{node['elastic_stack_cluster']['certs_dir']}/elastic-stack-ca.crt")
+      "#{cert}\n#{ca}"
+    }
+    owner 'elasticsearch'
+    group 'elasticsearch'
+    mode '0644'
+    action :create
+  end
 end
 
 # Populate Elasticsearch cluster discovery settings from cluster_data
@@ -217,8 +230,8 @@ template '/etc/elasticsearch/elasticsearch.yml' do
     path_repo: node['elastic_stack_cluster']['snapshots_repo_dir'],
     network_host: node['ipaddress'],
     http_port: node['elastic_stack_cluster']['port'],
-    discovery_seed_hosts: node['elastic_stack_cluster']['discovery_seed_hosts'],
-    initial_master_nodes: node['elastic_stack_cluster']['initial_master_nodes'],
+    discovery_seed_hosts: lazy { node['elastic_stack_cluster']['discovery_seed_hosts'] },
+    initial_master_nodes: lazy { node['elastic_stack_cluster']['initial_master_nodes'] },
     security_enabled: node['metadata']['elastic_stack_cluster']['configure_ssl'] == 'true',
     pem_provided: true,
     security_transport_ssl_enabled: node['metadata']['elastic_stack_cluster']['configure_ssl'] == 'true',
@@ -245,6 +258,18 @@ template '/etc/elasticsearch/elasticsearch.yml' do
   action :create
   # not_if { ::File.exist?('/etc/cinc/.es_configured') }
   # notifies :create, 'file[/etc/cinc/.es_configured]', :immediately
+end
+
+if node['platform_family'] == 'rhel'
+  execute 'Add firewall exception for port 9200' do
+    command 'firewall-cmd --permanent --add-port=9200/tcp && firewall-cmd --reload'
+    not_if 'firewall-cmd --list-ports | grep "9200/tcp"'
+  end
+
+  execute 'Add firewall exception for port 9300' do
+    command 'firewall-cmd --permanent --add-port=9300/tcp && firewall-cmd --reload'
+    not_if 'firewall-cmd --list-ports | grep "9300/tcp"'
+  end
 end
 
 service 'elasticsearch' do
@@ -964,4 +989,41 @@ if node['metadata']['elastic_stack_cluster']['enable_backup'] == 'true' && node[
 
   node.normal['elastic_stack_cluster']['snapshot_storage_configured'] = 'true'
   node.save
+end
+
+ruby_block 'build service_secret' do
+  block do
+    require 'base64'
+    require 'json'
+
+    cluster_nodes = node.run_state['elastic_stack_cluster_nodes']
+    es_nodes = cluster_nodes.select { |n| n['hostname'] =~ /\d+$/ }
+    es_nodes_fqdns = es_nodes.map { |n| n['fqdn'] }
+
+    secrets = {
+      'node1'        => es_nodes_fqdns.sort[0],
+      'node2'        => es_nodes_fqdns.sort[1],
+      'node3'        => es_nodes_fqdns.sort[2],
+      'password'     => node['metadata']['elastic_stack_cluster']['external_writer_password'],
+      'port'         => "9200",
+      'username'     => "external_writer"
+    }
+
+    if configure_ssl
+      ca_pem   = ::File.read("#{node['elastic_stack_cluster']['certs_dir']}/elastic-stack-ca.crt")
+      secrets['ca']  = Base64.strict_encode64(ca_pem)
+    end
+    node.run_state['service_secret'] = secrets
+  end
+  only_if { node_id == '1' }
+end
+
+file '/etc/cinc/service_secret.json' do
+  owner     'root'
+  group     'root'
+  mode      '0600'
+  sensitive true
+  content   lazy { JSON.pretty_generate(node.run_state['service_secret']) }
+  action    :create
+  only_if { node_id == '1' }
 end

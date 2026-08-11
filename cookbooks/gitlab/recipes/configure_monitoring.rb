@@ -91,9 +91,8 @@ template '/etc/heartbeat/monitors.d/gitlab-health.yml' do
     monitor_id: 'gitlab-health',
     monitor_name: 'GitLab UI Health Check',
     schedule: '@every 30s',
-    urls: ["http://localhost/-/health"],
+    urls: ["https://#{fqdn}/users/sign_in"],
     expected_status: [200],
-    check_response_body: ['GitLab OK'],
     ssl_enabled: configure_ssl,
     ssl_verification_mode: 'none',
     timeout: '10s'

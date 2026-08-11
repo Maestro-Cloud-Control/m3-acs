@@ -3,7 +3,7 @@ maintainer 'The Authors'
 maintainer_email 'you@example.com'
 license 'Apache 2.0'
 description 'Installs/Configures redis_sentinel with master/replica support'
-version '1.0.0'
+version '1.1.0'
 chef_version '>= 16.0'
 
 # depends 'redisio', '= 7.2.3'

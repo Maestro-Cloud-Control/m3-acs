@@ -30,7 +30,7 @@ resource "m3_instance" "vault_instance" {
   additional_data = {
     groupIdentifier = var.instance_name
     "device_name" = "/dev/sda1"
-    "volume_size"  = var.root_volume_size
+    "volume_size"  = var.root_volume_size2
     add_data_volume = "true"
     unique_id = random_id.unique_id.hex
     node_id = tostring(count.index + 1)
@@ -52,11 +52,50 @@ resource "m3_instance" "vault_instance" {
     backup_server = var.backup_server
     enable_monitoring = var.enable_monitoring
     monitoring_server = var.monitoring_server
+    cluster_size = var.cluster_size
+    setup_haproxy = var.setup_haproxy
   }
   tags = {
     DeploymentType = "mcc-platform-service"
     Environment = "mcc"
     Domain = "vault${count.index + 1}.${var.domain}"
+  }
+  describe {
+    public_ip  = false
+    public_dns = false
+  }
+}
+
+resource "m3_instance" "vault_cluster_haproxy" {
+  count = var.setup_haproxy ? 1 : 0
+  image = var.os_image
+  name = "${var.instance_name}-haproxy"
+  region = var.m3_regionName
+  tenant = var.m3_tenantName
+  shape = var.haproxy_shape
+  enable_chef = true
+  key = var.key_name
+  owner = var.m3_owner
+  chef_profile = "vault_cluster"
+  sub_network = var.haproxy_subnet_id != "" ? var.haproxy_subnet_id : split(",", var.subnet_id)[0]
+  security_groups = split(",", var.security_groups)
+  additional_data = {
+    "device_name" = "/dev/sda1"
+    "volume_size"  = "10"
+    unique_id = random_id.unique_id.hex
+    node_id = "haproxy"
+    hostname = var.hostname
+    domain = var.domain
+    configure_ssl = var.configure_ssl
+    api_port = var.vault_api_port
+    cluster_port = var.vault_cluster_port
+    setup_haproxy = var.setup_haproxy
+    cluster_size = var.cluster_size
+  }
+  tags = {
+    DeploymentType = "mcc-platform-service"
+    Environment = "mcc"
+    Domain = "vault.${var.domain}"
   }
 }
 
@@ -91,14 +130,18 @@ variable "key_name" {
   description = "Instance SSH key name"
 }
 variable "subnet_id" {
-  description = "Subnet ID"
+  description = "Comma-separated list of subnet IDs, one per cluster node (subnet1 or subnet1,subnet2,subnet3)"
   default = "subnet-0164d58d072170dc2"
+}
+variable "haproxy_subnet_id" {
+  description = "Subnet ID for the HAProxy instance. Defaults to the first subnet in subnet_id if empty."
+  default     = ""
 }
 variable "security_groups" {
   description = "Comma-separated list of security group IDs"
   default     = "sg-098f4950bf2e34dbe"
 }
-variable "root_volume_size" {
+variable "root_volume_size2" {
   description = "Root volume size"
   default = "10"
 }
@@ -185,6 +228,14 @@ variable "vault_service_name" {
   default     = "mcc-vault-server"
 }
 
+variable "setup_haproxy" {
+  description = "Enables load balancing node deployment"
+  default     = false
+}
+variable "haproxy_shape" {
+  description = "HAProxy instance shape"
+  default     = "SMALL"
+}
 variable "enable_backup" {
   description = "Enables integration with specified Backup server"
   default     = true
@@ -200,6 +251,10 @@ variable "enable_monitoring" {
 variable "monitoring_server" {
   description = "Name of ELK monitoring server where new instance will be registered"
   default     = "mcc-monitoring-service"
+}
+variable "soma_variable" {
+  description = "Name of some var"
+  default     = "mcc-test"
 }
 
 variable "m3_tenantName" {

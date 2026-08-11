@@ -8,6 +8,7 @@ mongosh_ssl_options = configure_ssl ? "--tls --tlsCertificateKeyFile #{node['mon
 # Set monitoring attributes for beats agents
 node.normal['monitoring']['server_name'] = node['metadata']['mongodb']['monitoring_server'] 
 node.normal['monitoring']['service_agent_name'] = "mongodb"
+node.normal['monitoring']['hostname'] = node['metadata']['mongodb']['hostname']
 node.normal['monitoring']['ssl_enabled'] = true
 node.save
 
@@ -15,13 +16,38 @@ include_recipe 'elastic_stack_cluster::install_repos'
 include_recipe 'elastic_stack_cluster::install_filebeat'
 include_recipe 'elastic_stack_cluster::install_metricbeat'
 include_recipe 'elastic_stack_cluster::install_auditbeat'
+include_recipe 'elastic_stack_cluster::install_heartbeat'
 
 # Enable MongoDB module for Filebeat
 execute 'enable filebeat mongodb module' do
   command 'filebeat modules enable mongodb'
   not_if "filebeat modules list | awk '/Enabled:/, /Disabled:/' | grep -w mongodb"
 end
- 
+
+if node['mongodb']['audit_enabled']
+  template '/etc/filebeat/inputs.d/mongodb-audit.yml' do
+    source 'inputs/filebeat/log.yml.erb'
+    cookbook 'elastic_stack_cluster'
+    owner 'root'
+    group 'root'
+    mode '0600'
+    sensitive true
+    variables(
+      log_paths: ['/var/log/mongodb/mongod-audit.log'],
+      json_keys_under_root: true,
+      service_name:         nil,
+      additional_fields:    nil,
+      event_dataset:        'mongodb.audit',
+      rename_fields: [
+        { 'from' => 'timestamp', 'to' => 'mongod.log.log_timestamp' }
+        # { 'from' => 'log.source', 'to' => 'mongod.log.log_source' },
+        # { 'from' => 'user', 'to' => 'mongod.log.user' }
+      ]
+    )
+    notifies :restart, 'service[filebeat]', :delayed
+  end
+end
+
 # Configure Filebeat for mongodb logs
 template '/etc/filebeat/modules.d/mongodb.yml' do
   source 'modules/filebeat/mongodb.yml.erb'
@@ -88,4 +114,24 @@ file '/etc/cinc/.mongodb_monitoring_user_created' do
   group 'root'
   mode '0644'
   action :create_if_missing
+end
+
+# Configure Heartbeat TCP check for MongoDB port
+template '/etc/heartbeat/monitors.d/mongodb-tcp.yml' do
+  source 'monitors/heartbeat/tcp.yml.erb'
+  cookbook 'elastic_stack_cluster'
+  owner 'root'
+  group 'root'
+  mode '0644'
+  variables(
+    monitor_id: 'mongodb-tcp',
+    monitor_name: 'MongoDB Check',
+    schedule: '@every 30s',
+    hosts: ["#{domain}:#{port}"],
+    ssl_enabled: configure_ssl,
+    ssl_ca: configure_ssl ? "#{node['mongodb']['ssl_dir']}/CAs/public.crt" : nil,
+    ssl_verification_mode: 'certificate',
+    timeout: '5s'
+  )
+  notifies :restart, 'service[heartbeat-elastic]', :delayed
 end

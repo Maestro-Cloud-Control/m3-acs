@@ -59,6 +59,10 @@ resource "m3_instance" "elastic_stack_instance" {
     DeploymentType = "mcc-platform-service"
     Environment = "mcc"
   }
+  describe {
+    public_ip  = false
+    public_dns = false
+  }
 }
 
 resource "m3_instance" "kibana_instance" {
@@ -71,7 +75,7 @@ resource "m3_instance" "kibana_instance" {
   key = var.key_name
   owner = var.m3_owner
   chef_profile = "elastic_stack_cluster"
-  sub_network = element(split(",", var.subnet_id), var.cluster_size % length(split(",", var.subnet_id)))
+  sub_network = var.kibana_subnet_id
   security_groups = split(",", var.security_groups)
   additional_data = {
     groupIdentifier = var.instance_name
@@ -136,6 +140,10 @@ variable "key_name" {
 }
 variable "subnet_id" {
   description = "Comma-separated list of subnet IDs"
+  default     = "subnet-0164d58d072170dc2"
+}
+variable "kibana_subnet_id" {
+  description = "Subnet ID for Kibana"
   default     = "subnet-0164d58d072170dc2"
 }
 variable "security_groups" {

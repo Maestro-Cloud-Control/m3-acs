@@ -1,3 +1,9 @@
+default['kiali']['user'] = 'kiali'
+default['kiali']['group'] = 'kiali'
+default['kiali']['user_dir'] = '/home/kiali'
+default['kiali']['config_dir'] = '/etc/kiali'
+default['kiali']['certs_dir'] = '/etc/kiali/ssl'
 default['kiali']['version'] = '2.22.0'
-default['kiali']['user_home'] = '/home/kiali'
-default['kiali']['kiali_user'] = 'kiali'
+default['kiali']['url'] = "https://github.com/kiali/kiali/releases/download/v#{node['kiali']['version']}/kiali-linux-amd64"
+default['kiali']['port'] = 20001
+default['kiali']['username'] = 'admin'

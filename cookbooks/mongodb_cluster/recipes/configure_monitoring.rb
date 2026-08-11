@@ -8,6 +8,7 @@ mongosh_ssl_options = configure_ssl ? "--tls --tlsCertificateKeyFile #{node['mon
 # Set monitoring attributes for beats agents
 node.normal['monitoring']['server_name'] = node['metadata']['mongodb_cluster']['monitoring_server']
 node.normal['monitoring']['service_agent_name'] = "mongodb"
+node.normal['monitoring']['hostname'] = node['metadata']['mongodb_cluster']['hostname']
 node.normal['monitoring']['ssl_enabled'] = true
 
 include_recipe 'elastic_stack_cluster::install_repos'
@@ -21,6 +22,30 @@ execute 'enable filebeat mongodb module' do
   not_if "filebeat modules list | awk '/Enabled:/, /Disabled:/' | grep -w mongodb"
 end
  
+if node['mongodb']['audit_enabled']
+  template '/etc/filebeat/inputs.d/mongodb-audit.yml' do
+    source 'inputs/filebeat/log.yml.erb'
+    cookbook 'elastic_stack_cluster'
+    owner 'root'
+    group 'root'
+    mode '0600'
+    sensitive true
+    variables(
+      log_paths: ['/var/log/mongodb/mongod-audit.log'],
+      json_keys_under_root: true,
+      service_name:         nil,
+      additional_fields:    nil,
+      event_dataset:        'mongodb.audit',
+      rename_fields: [
+        { 'from' => 'timestamp', 'to' => 'mongod.log.log_timestamp' }
+        # { 'from' => 'log.source', 'to' => 'mongod.log.log_source' },
+        # { 'from' => 'user', 'to' => 'mongod.log.user' }
+      ]
+    )
+    notifies :restart, 'service[filebeat]', :delayed
+  end
+end
+
 # Configure Filebeat for mongodb logs
 template '/etc/filebeat/modules.d/mongodb.yml' do
   source 'modules/filebeat/mongodb.yml.erb'
@@ -113,8 +138,8 @@ template '/etc/heartbeat/monitors.d/mongodb-tcp.yml' do
   mode '0644'
   variables lazy {
     {
-      monitor_id: "mongodb-#{node_id}-tcp-health",
-      monitor_name: "MongoDB Node-#{node_id} Port Check",
+      monitor_id: "mongodb-tcp",
+      monitor_name: "MongoDB Check",
       schedule: '@every 30s',
       hosts: ["#{node['mongodb_cluster']['nodes']["#{node_id}"]['dns']}:#{port}"],
       ssl_enabled: configure_ssl,

@@ -50,4 +50,5 @@ when /^psql\d+$/
   end
 when /^haproxy\d+$/
   include_recipe "postgresql_patroni_cluster::setup_haproxy"
+  include_recipe 'postgresql_patroni_cluster::configure_haproxy_monitoring'
 end

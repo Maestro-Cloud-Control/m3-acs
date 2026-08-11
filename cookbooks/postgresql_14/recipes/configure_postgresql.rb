@@ -15,6 +15,14 @@ admin_user_name = node['metadata']['postgresql']['admin_user_name']
 admin_user_password = node['metadata']['postgresql']['admin_user_password']
 database_name = node['metadata']['postgresql']['db_name']
 
+if node['metadata'] && node['metadata']['postgresql'] && node['metadata']['postgresql']['enable_audit'] == 'true'
+  node.override['postgresql']['pgaudit']['enabled'] = true
+end
+
+if node['metadata']['postgresql']['postgresql_version'].to_i >= 15
+  node.override['postgresql']['log_destination'] = 'jsonlog'
+end
+
 [
   node['postgresql']['data_dir'],
   node['postgresql']['wal_dir'],
@@ -37,6 +45,17 @@ directory node['postgresql']['log_directory'] do
   action :create
 end
 
+# Create audit log directory for pg_audit
+if node['postgresql']['pgaudit']['enabled']
+  directory node['postgresql']['pgaudit']['log_directory'] do
+    owner node['postgresql']['user']
+    group node['postgresql']['group']
+    mode '0755'
+    recursive true
+    action :create
+  end
+end
+
 execute 'Initialize PostgreSQL data directory' do
   command <<-EOF
     #{node['postgresql']['bin_dir']}/initdb -D #{node['postgresql']['data_dir']}
@@ -57,25 +76,6 @@ execute 'move_pg_wal_to_wal_dir' do
   only_if { Dir.exist?("#{node['postgresql']['data_dir']}/pg_wal") && !Dir.empty?("#{node['postgresql']['data_dir']}/pg_wal") }
   not_if { ::File.symlink?("#{node['postgresql']['data_dir']}/pg_wal") }
 end
-
-# # Remove previous entries from /etc/hosts
-# execute 'Remove previous entries from /etc/hosts' do
-#   command <<-EOF
-#     sed -i '/# Beats hosts:/d' /etc/hosts
-#     #{domain.include?(',') ?
-#       domain.split(',').map { |d| "sed -i '/\\.#{d}$/d' /etc/hosts" }.join(' && ') :
-#       "sed -i '/\\.#{domain}$/d' /etc/hosts"}
-#   EOF
-#   action :run
-# end
-
-# # Add new entries to /etc/hosts
-# execute 'Add new entries to /etc/hosts' do
-#   command domain.include?(',') ?
-#           domain.split(',').map { |d| "echo '#{node['ipaddress']}\t#{d}' >> /etc/hosts" }.join(' && ') : 
-#           "echo '#{node['ipaddress']}\tpostgresql.#{domain}' >> /etc/hosts && echo '#{node['ipaddress']}\tpostgresql.internal.#{domain}' >> /etc/hosts"
-#   action :run
-# end
 
 # SSL Certificate generation
 log "Configuring SSL certificates on node"
@@ -115,6 +115,22 @@ if configure_ssl
       owner node['postgresql']['user']
       group node['postgresql']['group']
       mode '0600'
+    end
+
+    vault_certificates "postgresql-client-#{admin_user_name}-#{hostname}.#{domain}}" do
+      certificate_type 'mtls'
+      fqdn admin_user_name
+      alt_names [admin_user_name]
+      pki_server_uri lazy { node.run_state['vault_pki_url'] }
+      access_token lazy { node.run_state['vault_pki_token'] }
+      output_dir node['postgresql']['certs_dir']
+      cert_filename "#{admin_user_name}.crt"
+      key_filename "#{admin_user_name}.key"
+      ca_filename 'ca.crt'
+      owner node['postgresql']['user']
+      group node['postgresql']['group']
+      mode '0600'
+      action :create
     end
   else
     certs node['postgresql']['certs_dir'] do
@@ -168,18 +184,23 @@ template "#{node['postgresql']['conf_dir']}/postgresql.conf" do
     log_directory: node['postgresql']['log_directory'],
     log_filename: node['postgresql']['log_filename'],
     log_file_mode: node['postgresql']['log_file_mode'],
-    log_truncate_on_rotation: node['postgresql']['log_truncate_on_rotation'],
     log_rotation_age: node['postgresql']['log_rotation_age'],
-    log_rotation_size: node['postgresql']['log_rotation_size'],
-    log_min_messages: node['postgresql']['log_min_messages'],
     log_min_duration_statement: node['postgresql']['log_min_duration_statement'],
     log_connections: node['postgresql']['log_connections'],
     log_disconnections: node['postgresql']['log_disconnections'],
-    log_duration: node['postgresql']['log_duration'],
-    log_hostname: node['postgresql']['log_hostname'],
-    log_line_prefix: node['postgresql']['log_line_prefix'],
-    log_statement: node['postgresql']['log_statement'],
-    log_timezone: node['postgresql']['log_timezone']
+    shared_preload_libraries: node['postgresql']['shared_preload_libraries'],
+    pgaudit_enabled: node['postgresql']['pgaudit']['enabled'],
+    pgaudit_log: node['postgresql']['pgaudit']['log'],
+    pgaudit_log_format: node['postgresql']['pgaudit']['log_format'],
+    pgaudit_log_catalog: node['postgresql']['pgaudit']['log_catalog'],
+    pgaudit_log_level: node['postgresql']['pgaudit']['log_level'],
+    pgaudit_log_relation: node['postgresql']['pgaudit']['log_relation'],
+    pgaudit_log_statement_once: node['postgresql']['pgaudit']['log_statement_once'],
+    pgaudit_log_directory: node['postgresql']['pgaudit']['log_directory'],
+    pgaudit_log_filename: node['postgresql']['pgaudit']['log_filename'],
+    pgaudit_log_rotation_age: node['postgresql']['pgaudit']['log_rotation_age'],
+    pgaudit_log_rotation_size: node['postgresql']['pgaudit']['log_rotation_size'],
+    pgaudit_log_truncate_on_rotation: node['postgresql']['pgaudit']['log_truncate_on_rotation']
   })
   owner node['postgresql']['user']
   group node['postgresql']['group']
@@ -295,9 +316,9 @@ auth_options = configure_ssl ? 'clientcert=verify-ca' : ''
 # Update /etc/hosts with cluster nodes
 execute 'Add host based auth entries' do
   command <<-EOF
-    echo '#{connection_type} all admin 0.0.0.0/0 scram-sha-256 #{auth_options}' >> #{node['postgresql']['conf_dir']}/pg_hba.conf
+    echo '#{connection_type} all all 0.0.0.0/0 scram-sha-256 #{auth_options}' >> #{node['postgresql']['conf_dir']}/pg_hba.conf
   EOF
-  not_if "grep -q '#{connection_type} all admin' #{node['postgresql']['conf_dir']}/pg_hba.conf"
+  not_if "grep -q '#{connection_type} all all' #{node['postgresql']['conf_dir']}/pg_hba.conf"
 end
 
 service node['postgresql']['service_name'] do
@@ -310,6 +331,20 @@ execute 'create_admin_user' do
   user node['postgresql']['user']
   sensitive true
   not_if "#{node['postgresql']['bin_dir']}/psql -t -c \"SELECT 1 FROM pg_roles WHERE rolname='#{admin_user_name}'\" | grep -q 1", :user => node['postgresql']['user'], :environment => {'PGDATA' => node['postgresql']['data_dir']}
+end
+
+execute 'install_pgaudit_in_template1' do
+  command "#{node['postgresql']['bin_dir']}/psql -d template1 -c 'CREATE EXTENSION IF NOT EXISTS pgaudit;'"
+  user node['postgresql']['user']
+  live_stream true
+  not_if "#{node['postgresql']['bin_dir']}/psql -d template1 -tAc \"SELECT 1 FROM pg_extension WHERE extname='pgaudit'\" | grep -q 1", user: node['postgresql']['user']
+end
+
+execute 'install_pgauditlogtofile_in_template1' do
+  command "#{node['postgresql']['bin_dir']}/psql -d template1 -c 'CREATE EXTENSION IF NOT EXISTS pgauditlogtofile;'"
+  user node['postgresql']['user']
+  live_stream true
+  not_if "#{node['postgresql']['bin_dir']}/psql -d template1 -tAc \"SELECT 1 FROM pg_extension WHERE extname='pgauditlogtofile'\" | grep -q 1", user: node['postgresql']['user']
 end
 
 execute 'create_database' do
@@ -338,25 +373,20 @@ ruby_block 'build postgresql service_secret' do
     }
 
     if configure_ssl
-      if use_pki_cert
-        # Cert data is issued dynamically by Vault PKI and is not persisted to disk —
-        # these values must be filled in manually after retrieving them from Vault.
-        secrets['cacert']  = '### Request data from Vault PKI endpoint and fill in CA cert content encoded with base64 -w0 here ###'
-        secrets['cert']    = '### Request data from Vault PKI endpoint and fill in cert content encoded with base64 -w0 here ###'
-        secrets['key']     = '### Request data from Vault PKI endpoint and fill in key content encoded with base64 -w0 here ###'
-        secrets['key_der'] = '### Request data from Vault PKI endpoint, convert key to DER format and fill in content encoded with base64 -w0 here ###'
-      else
-        # Certs were generated by the ssl_certs resource earlier this run.
-        ca_pem   = ::File.read(node['postgresql']['ssl_ca_file'])
-        cert_pem = ::File.read(node['postgresql']['ssl_cert_file'])
-        key_pem  = ::File.read(node['postgresql']['ssl_key_file'])
-        key_der  = OpenSSL::PKey::RSA.new(key_pem).to_der
+      ca_pem   = ::File.read("#{node['postgresql']['certs_dir']}/CAs/public.crt")
+      cert_pem = ::File.read("#{node['postgresql']['certs_dir']}/#{admin_user_name}.crt")
+      key_pem  = ::File.read("#{node['postgresql']['certs_dir']}/#{admin_user_name}.key")
+      key_path = "#{node['postgresql']['certs_dir']}/#{admin_user_name}.key"
 
-        secrets['cacert']  = Base64.strict_encode64(ca_pem)
-        secrets['cert']    = Base64.strict_encode64(cert_pem)
-        secrets['key']     = Base64.strict_encode64(key_pem)
-        secrets['key_der'] = Base64.strict_encode64(key_der)
-      end
+      pkcs8_cmd = Mixlib::ShellOut.new("openssl pkcs8 -topk8 -nocrypt -outform DER -in #{key_path}")
+      pkcs8_cmd.run_command
+      pkcs8_cmd.error!
+      key_der_pkcs8 = pkcs8_cmd.stdout
+       
+      secrets['cacert']  = Base64.strict_encode64(ca_pem)
+      secrets['cert']    = Base64.strict_encode64(cert_pem)
+      secrets['key']     = Base64.strict_encode64(key_pem)
+      secrets['key_der'] = Base64.strict_encode64(key_der_pkcs8)
     end
     node.run_state['postgresql_service_secret'] = secrets
   end

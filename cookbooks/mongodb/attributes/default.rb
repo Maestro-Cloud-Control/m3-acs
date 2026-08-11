@@ -1,6 +1,13 @@
+# MongoDB or Percona Server for MongoDB
+default['mongodb']['use_percona'] = true
+
 default['mongodb']['version'] = '8.2'
 default['mongodb']['minor_version'] = '8.2.3' 
 default['mongodb']['service_name'] = 'mongod'
+
+# Percona specific settings
+default['mongodb']['percona']['version'] = '8.0'
+default['mongodb']['percona']['minor_version'] = '8.0.26-11'
 default['mongodb']['config_dir'] = '/etc'
 default['mongodb']['backup_user'] = 'backup'
 
@@ -14,6 +21,7 @@ case node['platform_family']
   end
 
 
+default['mongodb']['audit_enabled'] = 'true'
 # Network settings
 default['mongodb']['bind'] = '0.0.0.0'
 default['mongodb']['port'] = 27017

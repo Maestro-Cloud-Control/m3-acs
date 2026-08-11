@@ -2,14 +2,14 @@ auth:
   strategy: "token"
 external_services:
   prometheus:
-    url: "http://<%= @prometheus_url %>:9090"
-    health_check_url: "http://<%= @prometheus_url %>:9090/-/ready"
+    url: "<%= @prometheus_url %>"
+    health_check_url: "<%= @prometheus_url %>/-/ready"
     auth:
       insecure_skip_verify: false
       password: "<%= @prometheus_admin_password %>"
       type: "basic"
       use_kiali_token: false
-      username: "admin"
+      username: "<%= @prometheus_admin_username %>"
   grafana:
     enabled: false
   perses:

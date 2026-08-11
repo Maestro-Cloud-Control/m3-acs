@@ -49,6 +49,10 @@ resource "m3_instance" "postgresql-etcd" {
     DeploymentType = "mcc-platform-service"
     Environment = "mcc"
   }
+  describe {
+    public_ip  = false
+    public_dns = false
+  }
 }
 
 # PostgreSQL Cluster Nodes
@@ -93,6 +97,10 @@ resource "m3_instance" "postgresql-node" {
     DeploymentType = "mcc-platform-service"
     Environment = "mcc"
   }
+  describe {
+    public_ip  = false
+    public_dns = false
+  }
   depends_on = [m3_instance.postgresql-etcd]
 }
 
@@ -108,7 +116,7 @@ resource "m3_instance" "postgresql-haproxy" {
   key = var.key_name
   owner = var.m3_owner
   chef_profile = "postgresql_patroni_cluster"
-  sub_network = var.haproxy_subnet_id
+  sub_network = element(split(",", var.haproxy_subnet_id), count.index % length(split(",", var.haproxy_subnet_id)))
   security_groups = split(",", var.security_groups)
   additional_data = {
     groupIdentifier = var.instance_name
@@ -130,6 +138,10 @@ resource "m3_instance" "postgresql-haproxy" {
   tags = {
     DeploymentType = "mcc-platform-service"
     Environment = "mcc"
+  }
+  describe {
+    public_ip  = false
+    public_dns = false
   }
   depends_on = [m3_volume.wal-volume]
 }
@@ -295,7 +307,7 @@ variable "m3ah_etcd_user_password" {
 
 variable "enable_backup" {
   description = "Enables integration with specified Backup server"
-  default     = true
+  default     = false
 }
 variable "backup_server" {
   description = "Name of Bareos server where new instance will be registered"
@@ -303,11 +315,15 @@ variable "backup_server" {
 }
 variable "enable_monitoring" {
   description = "Enables integration with specified Backup server"
-  default     = true
+  default     = false
 }
 variable "monitoring_server" {
   description = "Name of Bareos server where new instance will be registered"
   default     = "mcc-monitoring-service"
+}
+variable "enable_audit" {
+  description = "Enables audit logs collection"
+  default     = false
 }
 
 variable "m3_regionName" {

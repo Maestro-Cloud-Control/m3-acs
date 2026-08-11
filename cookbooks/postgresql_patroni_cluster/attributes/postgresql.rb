@@ -88,59 +88,24 @@ default['postgresql']['log_line_prefix'] = '%t [%p]: %u@%d '
 default['postgresql']['log_statement'] = 'ddl'
 default['postgresql']['log_timezone'] = 'Etc/UTC'
 
+# pg_audit configuration
+
+default['postgresql']['pgaudit']['enabled'] = true
+default['postgresql']['pgaudit']['log'] = 'read, write, ddl, role, misc'
+default['postgresql']['pgaudit']['log_format'] = 'json'
+default['postgresql']['pgaudit']['log_catalog'] = 'off'
+default['postgresql']['pgaudit']['log_level'] = 'log'
+default['postgresql']['pgaudit']['log_relation'] = 'on'
+default['postgresql']['pgaudit']['log_statement_once'] = 'off'
+
+# pgauditlogtofile configuration
+default['postgresql']['pgaudit']['log_directory'] = '/var/log/postgresql/audit'
+default['postgresql']['pgaudit']['log_filename'] = 'audit-%Y-%m-%d.log'
+default['postgresql']['pgaudit']['log_rotation_age'] = '1d'
+default['postgresql']['pgaudit']['log_rotation_size'] = '100MB'
+default['postgresql']['pgaudit']['log_truncate_on_rotation'] = 'on'
+
 # Performance tuning
 default['postgresql']['random_page_cost'] = 1.1
 default['postgresql']['effective_io_concurrency'] = 200
-default['postgresql']['shared_preload_libraries'] = 'pg_stat_statements'
-
-# # PostgreSQL configuration
-# default['postgresql']['port'] = 5432
-# default['postgresql']['listen_addresses'] = '0.0.0.0'
-# default['postgresql']['max_connections'] = 100
-# default['postgresql']['shared_buffers'] = '256MB'
-# default['postgresql']['effective_cache_size'] = '1GB'
-# default['postgresql']['maintenance_work_mem'] = '64MB'
-# default['postgresql']['checkpoint_completion_target'] = 0.9
-# default['postgresql']['wal_buffers'] = '16MB'
-# default['postgresql']['default_statistics_target'] = 100
-
-# # SSL configuration
-# default['postgresql']['ssl'] = true
-# default['postgresql']['ssl_ca_file'] = '/etc/ssl/postgresql/CAs/public.crt'
-# default['postgresql']['ssl_cert_file'] = '/etc/ssl/postgresql/public.crt'
-# default['postgresql']['ssl_key_file'] = '/etc/ssl/postgresql/private.key'
-# default['postgresql']['ssl_client_cert_file'] = '/etc/ssl/postgresql/client/public.crt'
-# default['postgresql']['ssl_client_key_file'] = '/etc/ssl/postgresql/client/private.key'
-
-# # Authentication
-# default['postgresql']['password_encryption'] = 'scram-sha-256'
-
-# # Replication configuration
-# default['postgresql']['wal_level'] = 'replica'
-# default['postgresql']['max_wal_senders'] = 10
-# default['postgresql']['max_replication_slots'] = 10
-# default['postgresql']['hot_standby'] = 'on'
-# default['postgresql']['hot_standby_feedback'] = 'on'
-
-# # Logging
-# default['postgresql']['log_destination'] = 'stderr'
-# default['postgresql']['logging_collector'] = 'on'
-# default['postgresql']['log_directory'] = '/var/log/postgresql'
-# default['postgresql']['log_filename'] = 'postgresql-%Y-%m-%d_%H%M%S.log'
-# default['postgresql']['log_file_mode'] = '0600'
-# default['postgresql']['log_truncate_on_rotation'] = 'off'
-# default['postgresql']['log_rotation_age'] = '12h'
-# default['postgresql']['log_rotation_size'] = '0'
-# default['postgresql']['log_min_messages'] = 'warning'
-# default['postgresql']['log_min_duration_statement'] = 1000
-# default['postgresql']['log_connections'] = 'on'
-# default['postgresql']['log_disconnections'] = 'on'
-# default['postgresql']['log_duration'] = 'on'
-# default['postgresql']['log_hostname'] = 'on'
-# default['postgresql']['log_line_prefix'] = '%t [%p]: %u@%d '
-# default['postgresql']['log_statement'] = 'ddl'
-# default['postgresql']['log_timezone'] = 'Etc/UTC'
-
-# # Performance tuning
-# default['postgresql']['random_page_cost'] = 1.1
-# default['postgresql']['effective_io_concurrency'] = 200
+default['postgresql']['shared_preload_libraries'] = 'pg_stat_statements, pgaudit, pgauditlogtofile'

@@ -1,7 +1,7 @@
-# Name: MongoDB
+# Name: MongoDB / Percona Server for MongoDB
 
 ## Short description:
-### NoSQL document database that stores data in JSON-like documents instead of traditional tables
+### NoSQL document database that stores data in JSON-like documents instead of traditional tables. Supports both MongoDB Community Edition and Percona Server for MongoDB.
 
 ## Description:
 

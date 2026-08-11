@@ -29,7 +29,7 @@ resource "m3_instance" "postgresql-instance" {
     postgresql_version = var.postgresql_version
     unique_id = random_id.unique_id.hex
     hostname = var.hostname
-    domain ="example.com"
+    domain = var.domain
     configure_ssl = var.configure_ssl
     use_pki_cert = var.use_pki_cert
     vault_service_name = var.vault_service_name
@@ -41,6 +41,7 @@ resource "m3_instance" "postgresql-instance" {
     backup_server = var.backup_server
     enable_monitoring = var.enable_monitoring
     monitoring_server = var.monitoring_server
+    enable_audit = var.enable_audit
   }
   tags = {
     DeploymentType = "mcc-platform-service"
@@ -121,6 +122,10 @@ variable "hostname" {
   description = "Hostname of instance"
   default     = "postgresql"
 }
+variable "domain" {
+  description = "Domain that will be used to generate certificates (kafkaN.<domain>)"
+  default     = "service.example.com"
+}
 variable "configure_ssl" {
   description = "Enable SSL/TLS configuration for PostgreSQL"
   default     = true
@@ -161,7 +166,6 @@ variable "backup_server" {
   description = "Name of Bareos server where new instance will be registered"
   default     = "mcc-backup-server"
 }
-
 variable "enable_monitoring" {
   description = "Enables integration with specified Backup server"
   default     = false
@@ -169,6 +173,10 @@ variable "enable_monitoring" {
 variable "monitoring_server" {
   description = "Name of Bareos server where new instance will be registered"
   default     = "mcc-monitoring-service"
+}
+variable "enable_audit" {
+  description = "Enables audit logs collection"
+  default     = false
 }
 
 variable "m3_regionName" {

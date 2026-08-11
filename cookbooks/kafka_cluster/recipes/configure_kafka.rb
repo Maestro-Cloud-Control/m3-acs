@@ -322,3 +322,54 @@ systemd_unit 'kafka.service' do
   action [:create, :enable, :start]
 end
 
+ruby_block 'build service_secret' do
+  block do
+    require 'base64'
+    require 'json'
+    require 'mixlib/shellout'
+
+    cluster_nodes = node.run_state['kafka_cluster_nodes']
+    kafka_nodes = cluster_nodes.select { |n| n['hostname'] =~ /\d+$/ }
+    kafka_nodes_fqdns = kafka_nodes.map { |n| n['fqdn'] }
+
+    secrets = {
+      'address'       => kafka_nodes_fqdns.sort[0],
+      'address2'      => kafka_nodes_fqdns.sort[1],
+      'address3'      => kafka_nodes_fqdns.sort[2],
+      'address_port'  => "#{kafka_nodes_fqdns.sort[0]}:9092",
+      'port'          => "9092",
+      'user.password'      => node['metadata']['kafka_node']['keystore_password']
+    }
+
+    ca_crt          = ::File.read("#{node['kafka']['dir']}/ssl/kafka-ca.crt")
+    user_crt        = ::File.read("#{node['kafka']['dir']}/ssl/kafka.fullchain.crt")
+    key_path        = "#{node['kafka']['dir']}/ssl/kafka.key"
+    keystore_jks    = ::File.read("#{node['kafka']['dir']}/ssl/kafka.keystore.jks")
+    truststore_jks  = ::File.read("#{node['kafka']['dir']}/ssl/kafka.truststore.jks")
+
+    # Convert key to unencrypted PKCS#8 for apps that don't accept PKCS#1.
+    pkcs8_cmd = Mixlib::ShellOut.new("openssl pkcs8 -topk8 -nocrypt -in #{key_path}")
+    pkcs8_cmd.run_command
+    pkcs8_cmd.error!
+    user_key_pkcs8 = pkcs8_cmd.stdout
+
+    secrets['ca.crt']         = Base64.strict_encode64(ca_crt)
+    secrets['user.crt']       = Base64.strict_encode64(user_crt)
+    secrets['user.key']       = Base64.strict_encode64(user_key_pkcs8)
+    secrets['keystore.jks']   = Base64.strict_encode64(keystore_jks)
+    secrets['truststore.jks'] = Base64.strict_encode64(truststore_jks)
+
+    node.run_state['service_secret'] = secrets
+  end
+  only_if { node_id == '1' }
+end
+
+file '/etc/cinc/service_secret.json' do
+  owner     'root'
+  group     'root'
+  mode      '0600'
+  sensitive true
+  content   lazy { JSON.pretty_generate(node.run_state['service_secret']) }
+  action    :create
+  only_if { node_id == '1' }
+end

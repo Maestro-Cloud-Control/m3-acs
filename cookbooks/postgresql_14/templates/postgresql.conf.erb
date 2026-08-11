@@ -42,7 +42,7 @@ ssl = <%= @ssl %>
 shared_buffers = <%= @shared_buffers %>
 effective_cache_size = <%= @effective_cache_size %>
 maintenance_work_mem = <%= @maintenance_work_mem %>
-shared_preload_libraries = 'pg_stat_statements'
+shared_preload_libraries = '<%= @shared_preload_libraries %>'
 
 #------------------------------------------------------------------------------
 # WRITE AHEAD LOG
@@ -74,13 +74,35 @@ effective_io_concurrency = <%= @effective_io_concurrency %>
 #------------------------------------------------------------------------------
 
 log_destination = '<%= @log_destination %>'
-logging_collector = <%= @logging_collector %>
+logging_collector = '<%= @logging_collector %>'
 log_directory = '<%= @log_directory %>'
 log_filename = '<%= @log_filename %>'
-log_file_mode = <%= @log_file_mode %>
-log_truncate_on_rotation = <%= @log_truncate_on_rotation %>
-log_rotation_age = <%= @log_rotation_age %>
-log_rotation_size = <%= @log_rotation_size %>
+log_file_mode = '<%= @log_file_mode %>'
+log_rotation_age = '<%= @log_rotation_age %>'
+log_min_duration_statement = '<%= @log_min_duration_statement %>'
+log_connections = '<%= @log_connections %>'
+log_disconnections = '<%= @log_disconnections %>'
+
+#------------------------------------------------------------------------------
+# AUDIT LOGGING (pg_audit)
+#------------------------------------------------------------------------------
+
+<% if @pgaudit_enabled %>
+# pgaudit configuration
+pgaudit.log = '<%= @pgaudit_log %>'
+pgaudit.log_format = '<%= @pgaudit_log_format %>'
+pgaudit.log_catalog = <%= @pgaudit_log_catalog %>
+pgaudit.log_level = <%= @pgaudit_log_level %>
+pgaudit.log_relation = <%= @pgaudit_log_relation %>
+pgaudit.log_statement_once = <%= @pgaudit_log_statement_once %>
+
+# pgauditlogtofile configuration
+pgaudit.log_directory = '<%= @pgaudit_log_directory %>'
+pgaudit.log_filename = '<%= @pgaudit_log_filename %>'
+pgaudit.log_rotation_age = <%= @pgaudit_log_rotation_age %>
+pgaudit.log_rotation_size = <%= @pgaudit_log_rotation_size %>
+pgaudit.log_truncate_on_rotation = <%= @pgaudit_log_truncate_on_rotation %>
+<% end %>
 
 #------------------------------------------------------------------------------
 # CLIENT CONNECTION DEFAULTS

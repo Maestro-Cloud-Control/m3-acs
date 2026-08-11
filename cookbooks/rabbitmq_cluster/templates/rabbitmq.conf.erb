@@ -1,0 +1,25 @@
+<% if @configure_ssl %>
+listeners.tcp = none
+listeners.ssl.1 = 0.0.0.0:5671
+ssl_options.cacertfile = <%= @certs_dir %>/ca.crt
+ssl_options.certfile   = <%= @certs_dir %>/server.crt
+ssl_options.keyfile    = <%= @certs_dir %>/server.key
+ssl_options.verify     = verify_peer
+ssl_options.fail_if_no_peer_cert = true
+
+
+management.ssl.port = 15671
+management.ssl.cacertfile = <%= @certs_dir %>/http/ca.crt
+management.ssl.certfile   = <%= @certs_dir %>/http/server.crt
+management.ssl.keyfile    = <%= @certs_dir %>/http/server.key
+
+<% else %>
+listeners.tcp.1 = 0.0.0.0:5672
+management.tcp.1 = 0.0.0.0:15672
+<% end %>
+
+default_user = '<%= @admin_user_name %>'
+default_pass = '<%= @admin_user_password %>'
+
+cluster_name = 'rabbitmq_cluster_<%= @cluster_id %>'
+

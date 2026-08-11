@@ -9,10 +9,15 @@ eporch2_meta_data 'meta_data' do
   action :nothing
 end.run_action(:update)
 
+unique_id = node['metadata']['vault_cluster']['unique_id']
+cluster_size = node['metadata']['vault_cluster']['cluster_size']&.to_i || 3
+role_name = 'vault_cluster'
+
 cluster_data 'Vault Cluster data' do
-  query "roles:vault_cluster AND metadata_vault_cluster_unique_id:#{node['metadata']['vault_cluster']['unique_id']}"
-  chef_role 'vault_cluster'
-  minimum_nodes 3
+  query "roles:#{role_name} AND metadata_vault_cluster_unique_id:#{unique_id}"
+  chef_role role_name
+  minimum_nodes node['metadata']['vault_cluster']['setup_haproxy'] == 'true' ? cluster_size + 1 : cluster_size
+  output_attribute 'vault_cluster_nodes'
   update_hosts true
   action [:wait, :update]
 end
@@ -21,26 +26,30 @@ node.normal['shared']['cert_ready'] = 'false'
 node.normal['shared']['vault_ready'] = 'false'
 node.save
 
-include_recipe 'vault_cluster::install_vault'
-include_recipe 'vault_cluster::configure_vault'
+if node['metadata']['vault_cluster']['node_id'].to_s.match?(/\A\d+\z/)
+  include_recipe 'vault_cluster::install_vault'
+  include_recipe 'vault_cluster::configure_vault'
 
-if node['metadata']['vault_cluster']['node_id'] == '1'
-  include_recipe 'vault_cluster::initialize_vault'
-else
-  include_recipe 'vault_cluster::join_cluster'
-end
-
-if node['metadata']['vault_cluster']['enable_backup'] == 'true'
-  node.normal['backup']['server_name'] = node['metadata']['vault_cluster']['backup_server']
-  node.normal['backup']['role'] = 'vault'
-  if node['metadata']['vault_cluster']['hostname'] && node['metadata']['vault_cluster']['domain']
-    node.normal['backup']['fqdn'] = "#{node['metadata']['vault_cluster']['hostname']}.#{node['metadata']['vault_cluster']['domain']}"
+  if node['metadata']['vault_cluster']['node_id'] == '1'
+    include_recipe 'vault_cluster::initialize_vault'
   else
-    node.normal['backup']['fqdn'] = node['ipaddress']
+    include_recipe 'vault_cluster::join_cluster'
   end
-  include_recipe 'bareos_server::install_client'
-end
 
-if node['metadata']['vault_cluster']['enable_monitoring'] == 'true'
-  include_recipe 'vault_cluster::configure_monitoring'
+  if node['metadata']['vault_cluster']['enable_backup'] == 'true'
+    node.normal['backup']['server_name'] = node['metadata']['vault_cluster']['backup_server']
+    node.normal['backup']['role'] = 'vault'
+    if node['metadata']['vault_cluster']['hostname'] && node['metadata']['vault_cluster']['domain']
+      node.normal['backup']['fqdn'] = "#{node['metadata']['vault_cluster']['hostname']}.#{node['metadata']['vault_cluster']['domain']}"
+    else
+      node.normal['backup']['fqdn'] = node['ipaddress']
+    end
+    include_recipe 'bareos_server::install_client'
+  end
+
+  if node['metadata']['vault_cluster']['enable_monitoring'] == 'true'
+    include_recipe 'vault_cluster::configure_monitoring'
+  end
+else
+  include_recipe 'vault_cluster::setup_haproxy'
 end

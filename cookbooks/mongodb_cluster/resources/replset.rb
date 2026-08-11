@@ -202,7 +202,7 @@ action :bootstrap do
       
       # Generate keyfile for internal cluster auth  
       execute 'generate_keyfile' do
-        user 'mongod'
+        user 'mongodb'
         command <<-EOF
           openssl rand -base64 756 > #{new_resource.ssl_dir}/mongo-key.pem
           chmod 600 #{new_resource.ssl_dir}/mongo-key.pem
@@ -250,6 +250,7 @@ action :create do
       port: new_resource.port,
       data_dir: new_resource.data_dir,
       log_dir: new_resource.log_dir,
+      audit_enabled: node['mongodb']['audit_enabled'],
       authorization: ::File.exist?('/etc/cinc/.mongodb_initialized') ? 'enabled' : 'disabled',
       max_connections: new_resource.max_connection,
       replset_name: new_resource.replset_name,

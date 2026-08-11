@@ -20,3 +20,9 @@ storage "raft" {
 
 api_addr          = "<%= @protocol %>://<%= @node_dns %>:<%= @api_port %>"
 cluster_addr      = "<%= @protocol %>://<%= @node_ip %>:<%= @cluster_port %>"
+
+telemetry {
+  prometheus_retention_time          = "15s"
+  disable_hostname                   = false
+  unauthenticated_metrics_access     = <%= @unauthenticated_metrics_access %>
+}

@@ -104,7 +104,7 @@ if configure_ssl
       pki_server_uri lazy { node.run_state['vault_pki_url'] }
       access_token lazy { node.run_state['vault_pki_token'] }
       fqdn "#{hostname}.#{domain}"
-      alt_names ["#{hostname}.#{domain}", node['ipaddress']]
+      alt_names ["#{hostname}.#{domain}"]
       ip_sans [node['ipaddress']]
       output_dir "#{node['redis']['config_dir']}/ssl"
       cert_filename 'server.crt'
